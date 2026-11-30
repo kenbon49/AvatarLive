@@ -5,6 +5,7 @@ from .live_run import LiveRun, LiveRunTarget
 from .platform_connection import PlatformConnection
 from .live_library import LiveRoomProduct, LiveRoomProductSelection, LiveRoomScriptLibrary, Product
 from .platform_event import PlatformLiveEvent
+from .douyin import DouyinConnection, DouyinLiveBinding, DouyinOAuthState
 from .account import (
     ApiUsage,
     CreditLedgerEntry,
@@ -29,6 +30,9 @@ __all__ = [
     "LiveRoomScriptLibrary",
     "Product",
     "PlatformLiveEvent",
+    "DouyinOAuthState",
+    "DouyinConnection",
+    "DouyinLiveBinding",
     "User",
     "LoginSession",
     "SystemSetting",

@@ -64,6 +64,17 @@ class Settings(BaseSettings):
     platform_webhook_secrets: str = "{}"
     platform_webhook_signature_tolerance_seconds: int = Field(default=300, ge=30, le=3600)
     platform_webhook_rate_limit_per_minute: int = Field(default=600, ge=1, le=100_000)
+    # Douyin OAuth is used for account-level open APIs. Live interaction
+    # messages require a separately reviewed live-play mini-app; its
+    # credentials are stored per binding rather than in these global values.
+    douyin_client_key: str = ""
+    douyin_client_secret: str = ""
+    douyin_redirect_uri: str = ""
+    douyin_live_callback_base_url: str = ""
+    douyin_scopes: str = "user_info"
+    douyin_oauth_state_ttl_seconds: int = Field(default=600, ge=60, le=1800)
+    douyin_api_timeout_seconds: int = Field(default=15, ge=3, le=120)
+    douyin_live_callback_rate_limit_per_minute: int = Field(default=1200, ge=10, le=100_000)
     # Test-pattern publishing is opt-in and must stay disabled in production.
     live_run_allow_test_pattern: bool = False
     # Media supervisor settings. The API container publishes to SRS over the
