@@ -14,6 +14,10 @@ __pycache__/
 
 tsconfig.tsbuildinfo
 
+# Next.js 自动生成的类型声明：运行 next dev / next build 会按当前模式改写
+# （./.next/dev/types 与 ./.next/types 两种路径来回切换），因此不入库
+next-env.d.ts
+
 tmp/
 .cache/
 .system-update/
