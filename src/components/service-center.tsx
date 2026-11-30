@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
-import { Activity, BarChart3, BookOpenText, ChevronRight, LifeBuoy, Rocket, X } from 'lucide-react';
+import { Activity, BarChart3, BookOpenText, ChevronRight, LifeBuoy, Rocket, TrendingUp, UsersRound, X } from 'lucide-react';
 import styles from './service-center.module.css';
 
 const resources = [
@@ -10,6 +10,8 @@ const resources = [
   { href: '/help', label: '操作手册', description: '各功能模块的图文操作说明', icon: BookOpenText },
   { href: '/reports', label: '运行报告', description: '直播 API 用量与积分记录', icon: BarChart3 },
   { href: '/live-analytics', label: '直播分析报告', description: '开播、推流与已接收互动数据', icon: Activity },
+  { href: '/user-analytics', label: '用户分析', description: '互动用户、回访与参与行为', icon: UsersRound },
+  { href: '/market-insights', label: '市场洞察', description: '商品表现、平台渠道与评论话题', icon: TrendingUp },
 ];
 
 export function ServiceCenter({ open, onClose }: { open: boolean; onClose: () => void }) {
