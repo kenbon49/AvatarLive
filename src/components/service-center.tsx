@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';
-import { BarChart3, BookOpenText, ChevronRight, LifeBuoy, Rocket, X } from 'lucide-react';
+import { Activity, BarChart3, BookOpenText, ChevronRight, LifeBuoy, Rocket, X } from 'lucide-react';
 import styles from './service-center.module.css';
 
 const resources = [
   { href: '/updates', label: '版本更新', description: '版本检测与自动升级状态', icon: Rocket },
   { href: '/help', label: '操作手册', description: '各功能模块的图文操作说明', icon: BookOpenText },
   { href: '/reports', label: '运行报告', description: '直播 API 用量与积分记录', icon: BarChart3 },
+  { href: '/live-analytics', label: '直播分析报告', description: '开播、推流与已接收互动数据', icon: Activity },
 ];
 
 export function ServiceCenter({ open, onClose }: { open: boolean; onClose: () => void }) {

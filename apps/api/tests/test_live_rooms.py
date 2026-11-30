@@ -1233,6 +1233,93 @@ class LiveRoomApiTest(unittest.TestCase):
             self.assertEqual(other_client.post(f"/api/v1/live-rooms/{room_id}/playback-sessions").status_code, 404)
             self.assertEqual(other_client.post(f"/api/v1/live-rooms/playback-sessions/{session_id}/heartbeat").status_code, 404)
 
+    def test_live_analytics_reports_recorded_data_and_enforces_ownership(self) -> None:
+        room_response = self.client.post("/api/v1/live-rooms", json={"name": "分析直播间", "config": room_config()})
+        self.assertEqual(room_response.status_code, 201, room_response.text)
+        room_id = room_response.json()["id"]
+        now = utc_now()
+        with SessionLocal() as db:
+            admin = db.scalar(select(User).where(User.role == "admin"))
+            outsider = User(email="analytics-outsider@example.com", password_hash=hash_password("test-password-1234"), status="approved")
+            db.add(outsider)
+            db.flush()
+            other_room = LiveRoom(owner_id=outsider.id, slug="analytics-other", name="其他账号直播间", config=room_config())
+            db.add(other_room)
+            db.flush()
+            recent = LiveRun(
+                request_id="analytics-recent", live_room_id=room_id, status="stopped",
+                room_version=1, config_snapshot=room_config(), media_source_kind="browser_ingest",
+                started_at=now - timedelta(hours=2), stopped_at=now - timedelta(hours=1),
+            )
+            old = LiveRun(
+                request_id="analytics-old", live_room_id=room_id, status="stopped",
+                room_version=1, config_snapshot=room_config(), media_source_kind="browser_ingest",
+                started_at=now - timedelta(days=40, hours=2), stopped_at=now - timedelta(days=40, hours=1),
+            )
+            foreign = LiveRun(
+                request_id="analytics-foreign", live_room_id=other_room.id, status="stopped",
+                room_version=1, config_snapshot=room_config(), media_source_kind="browser_ingest",
+                started_at=now - timedelta(hours=2), stopped_at=now - timedelta(hours=1),
+            )
+            db.add_all([recent, old, foreign])
+            db.flush()
+            connection = PlatformConnection(
+                owner_id=admin.id, name="测试推流", platform_label="测试平台", server_url="rtmp://example.test/live",
+                stream_key_ciphertext="test-ciphertext", stream_key_last4="1234",
+            )
+            db.add(connection)
+            db.flush()
+            db.add_all([
+                LiveRunTarget(
+                    live_run_id=recent.id, platform_connection_id=connection.id, connection_version=1,
+                    connection_name=connection.name, platform_label=connection.platform_label,
+                    server_url=connection.server_url, stream_key_ciphertext="test-ciphertext",
+                    stream_key_last4="1234", status="stopped", started_at=now - timedelta(hours=2),
+                ),
+                LiveRoomPlaybackSession(live_room_id=room_id, started_at=now - timedelta(hours=1), duration_ms=120_000),
+                PlatformLiveEvent(
+                    platform="screen_ocr", external_event_id="analytics-comment", event_type="comment",
+                    live_room_id=room_id, content="测试评论", quantity=1,
+                    occurred_at=now - timedelta(minutes=10), received_at=now - timedelta(minutes=10),
+                ),
+                PlatformLiveEvent(
+                    platform="test-bridge", external_event_id="analytics-like", event_type="like",
+                    live_room_id=room_id, quantity=3,
+                    occurred_at=now - timedelta(minutes=5), received_at=now - timedelta(minutes=5),
+                ),
+                PlatformLiveEvent(
+                    platform="test-bridge", external_event_id="analytics-foreign-event", event_type="order",
+                    live_room_id=other_room.id, quantity=1,
+                    occurred_at=now - timedelta(minutes=5), received_at=now - timedelta(minutes=5),
+                ),
+            ])
+            db.commit()
+            outsider_cookie = create_session(db, outsider)
+
+        path = "/api/v1/live-analytics/report"
+        with TestClient(app) as anonymous:
+            self.assertEqual(anonymous.get(path).status_code, 401)
+        response = self.client.get(path, params={"days": 7, "roomId": room_id})
+        self.assertEqual(response.status_code, 200, response.text)
+        report = response.json()
+        self.assertEqual(report["summary"]["startedRuns"], 1)
+        self.assertEqual(report["summary"]["completedDurationSeconds"], 3600)
+        self.assertEqual(report["summary"]["targetStarts"], 1)
+        self.assertEqual(report["summary"]["previewSessions"], 1)
+        self.assertEqual(report["summary"]["receivedEvents"], 2)
+        self.assertEqual(sum(item["runs"] for item in report["trend"]), 1)
+        self.assertEqual(report["platforms"], [{"label": "测试平台", "starts": 1}])
+        self.assertEqual({item["type"]: item["quantity"] for item in report["eventTypes"]}, {"comment": 1, "like": 3})
+        self.assertEqual(len(report["recentRuns"]), 1)
+        self.assertEqual(self.client.get(path, params={"days": 365}).json()["summary"]["startedRuns"], 2)
+        self.assertEqual(self.client.get(path, params={"days": 8}).status_code, 422)
+        with TestClient(app) as outsider_client:
+            outsider_client.cookies.set(COOKIE_NAME, outsider_cookie)
+            self.assertEqual(outsider_client.get(path, params={"roomId": room_id}).status_code, 404)
+            own_report = outsider_client.get(path).json()
+            self.assertEqual(own_report["summary"]["startedRuns"], 1)
+            self.assertEqual(own_report["summary"]["receivedEvents"], 1)
+
     def test_editor_draft_survives_updates_without_becoming_a_storyboard(self) -> None:
         config = room_config()
         config["editorDraft"] = "尚未加入分镜的编辑内容"

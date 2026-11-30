@@ -54,6 +54,7 @@ uvicorn app.main:app --reload --port 8000
 | GET | `/api/v1/live-runs/{id}` | 查询运行记录和目标状态 |
 | POST | `/api/v1/live-runs/{id}/start` | 启动媒体 supervisor，等待浏览器 WHIP 源并转推，或启动显式启用的测试源 |
 | POST | `/api/v1/live-runs/{id}/stop` | 请求停止运行记录并回收 FFmpeg/SRS 推流进程 |
+| GET | `/api/v1/live-analytics/report` | 查询当前账号直播运行、推流目标、本地预览和已接收互动事件报告 |
 
 ## 配置
 

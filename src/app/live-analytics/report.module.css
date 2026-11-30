@@ -1,0 +1,58 @@
+.page > * { width: min(100%, 1120px); }
+.content { padding-top: 26px; }
+.heading, .sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.heading h2 { margin: 0; font-size: 19px; }
+.heading p { margin: 4px 0 0; color: #637379; font-size: 12px; }
+.refresh { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #abc1bc; border-radius: 4px; background: #fff; color: #146d68; cursor: pointer; }
+.refresh:disabled { opacity: .5; cursor: wait; }
+.filters { margin-top: 22px; display: flex; justify-content: space-between; flex-wrap: wrap; align-items: end; gap: 12px; }
+.periods { display: inline-flex; border: 1px solid #c9d8d7; border-radius: 4px; overflow: hidden; }
+.periods button { min-width: 60px; height: 35px; padding: 0 10px; border: 0; border-right: 1px solid #c9d8d7; background: #fff; color: #43565b; cursor: pointer; font-size: 12px; }
+.periods button:last-child { border-right: 0; }
+.periods button[aria-pressed='true'] { background: #146d68; color: #fff; font-weight: 700; }
+.roomFilter { display: grid; gap: 4px; color: #5c6e74; font-size: 11px; }
+.roomFilter select { width: min(260px, 100%); height: 35px; padding: 0 8px; border: 1px solid #c9d8d7; border-radius: 4px; background: #fff; color: #26383d; font: inherit; font-size: 12px; }
+.updated { margin: 16px 0 0; color: #6a7b80; font-size: 11px; }
+.feedback, .error { margin: 24px 0; font-size: 13px; }
+.error { color: #a73535; }
+.metrics { margin-top: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: #dae5e3; border: 1px solid #dae5e3; }
+.metrics > div { min-height: 94px; padding: 17px 18px; display: grid; align-content: center; gap: 7px; background: #fff; }
+.metrics strong { color: #233b3d; font-size: 23px; font-weight: 700; overflow-wrap: anywhere; }
+.metrics span { color: #64757a; font-size: 12px; }
+.section { margin-top: 32px; }
+.sectionHeading { margin-bottom: 14px; }
+.sectionHeading h3 { margin: 0; font-size: 15px; }
+.sectionHeading > span { color: #6b7b7e; font-size: 11px; text-align: right; }
+.chart { height: 178px; display: flex; align-items: stretch; gap: 4px; padding: 0 2px 8px; border-bottom: 1px solid #d9e3e1; }
+.barColumn { min-width: 0; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.barValue { height: 16px; color: #425b5c; font-size: 10px; }
+.barTrack { width: min(100%, 28px); height: 119px; display: flex; flex-direction: column; justify-content: flex-end; background: #eef3f2; }
+.barTrack > span { display: block; width: 100%; background: #23817a; }
+.barColumn small { height: 15px; color: #78868a; font-size: 10px; white-space: nowrap; }
+.twoColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.dataRow { min-height: 36px; padding: 8px 0; display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #e1e8e7; font-size: 12px; }
+.dataRow strong { color: #146d68; }
+.empty { margin: 0; padding: 12px 0; color: #6b7b7e; font-size: 12px; }
+.sources { display: flex; flex-wrap: wrap; gap: 10px; }
+.sources span { padding: 8px 10px; border: 1px solid #d8e4e2; border-radius: 4px; background: #fff; color: #43575a; font-size: 12px; }
+.sources strong { margin-left: 7px; color: #146d68; }
+.tableWrap { width: 100%; overflow-x: auto; }
+.tableWrap table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+.tableWrap th, .tableWrap td { padding: 11px 12px; border-bottom: 1px solid #dce6e4; white-space: nowrap; }
+.tableWrap th { color: #607277; background: #edf3f2; font-weight: 600; }
+.tableWrap td:first-child { min-width: 160px; white-space: normal; overflow-wrap: anywhere; }
+.coverage { border-top: 1px solid #dce6e4; }
+.coverage > div { padding: 12px 0; display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px; border-bottom: 1px solid #dce6e4; font-size: 12px; line-height: 1.6; }
+.coverage strong { color: #2a4748; }
+.coverage span { color: #5d7074; }
+@media (max-width: 640px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metrics > div { min-height: 82px; padding: 12px; }
+  .metrics strong { font-size: 19px; }
+  .filters { align-items: stretch; }
+  .roomFilter, .roomFilter select { width: 100%; }
+  .twoColumns { grid-template-columns: 1fr; gap: 0; }
+  .chart { gap: 2px; }
+  .barColumn small { font-size: 8px; }
+  .coverage > div { grid-template-columns: 1fr; gap: 2px; }
+}
