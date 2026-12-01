@@ -1222,6 +1222,15 @@ img, video, canvas { display: block; }
 .xlLivePlatformModal .xlPlatformCenterFooter > div button { min-height: 36px; color: #516078; background: #eff1f6; font-size: 12px; }
 .xlLivePlatformModal .xlPlatformCenterFooter > div button:last-child { color: #fff; background: var(--blue); }
 .xlLivePlatformModal :is(button, input, select, summary):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.xlDouyinCollectorModal { width: min(620px, 96vw); max-height: min(620px, 92dvh); }
+.xlDouyinCollectorBody { padding-top: 20px; padding-bottom: 20px; }
+.xlDouyinCollectorIntro { margin: 0; color: #59657d; font-size: 12px; line-height: 1.7; }
+.xlDouyinCollectorModal .xlDouyinCollectorPanel { margin-top: 16px; }
+.xlDouyinCollectorFooterHint { min-width: 0; color: #68748b; font-size: 11px; line-height: 1.4; }
+.xlDouyinCollectorModal .xlPlatformCenterFooter { border-color: var(--line); justify-content: flex-end; }
+.xlDouyinCollectorModal .xlPlatformCenterFooter > div button { min-height: 36px; color: #516078; background: #eff1f6; font-size: 12px; }
+.xlDouyinCollectorModal .xlPlatformCenterFooter > div button:last-child { color: #fff; background: var(--blue); }
+.xlDouyinCollectorModal :is(button, input, select, summary):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .liveProgramOutput { width: 100vw; height: 100vh; min-width: 240px; min-height: 240px; overflow: hidden; position: relative; display: grid; place-items: center; background: #070909; }
 .liveProgramOutput video { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; object-position: center; background: #070909; }
 .liveProgramOutput.portrait video { width: min(100%, calc(100vh * 9 / 16)); aspect-ratio: 9 / 16; }

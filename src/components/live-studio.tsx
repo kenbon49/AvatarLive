@@ -409,7 +409,7 @@ type CloneVoiceDraft = {
   previewAudio: string;
 };
 
-type DialogName = 'settings' | 'voice' | 'livePlatform' | 'productPicker' | 'scriptImport' | 'scriptSafety' | null;
+type DialogName = 'settings' | 'voice' | 'livePlatform' | 'douyinCollector' | 'productPicker' | 'scriptImport' | 'scriptSafety' | null;
 type ScriptSafetyReview = { roomId: string | number | null; scriptId: number | null; status: 'corrected' | 'clean' | 'failed'; message: string; changes: ScriptSafetyChange[] };
 type OutputConfig = { resolution: string; frameRate: string; codec: string; protocol: string };
 const DEFAULT_OUTPUT_CONFIG: OutputConfig = { resolution: '1080p', frameRate: '25 fps', codec: 'H.264', protocol: 'RTMP' };
@@ -2422,7 +2422,7 @@ export function LiveStudio({
   }, [entered, room, applyRoom, requestedRoomId]);
 
   useEffect(() => {
-    if (!room?.id || (!douyinCollectEnabled && dialog !== 'livePlatform')) {
+    if (!room?.id || (!douyinCollectEnabled && dialog !== 'livePlatform' && dialog !== 'douyinCollector')) {
       setDouyinDataSource(null);
       return;
     }
@@ -4155,6 +4155,15 @@ export function LiveStudio({
     }
   };
 
+  const saveDouyinCollector = async () => {
+    if (await flushLiveRoom(true)) {
+      setDialog(null);
+      setNotice(douyinLiveUrl.trim()
+        ? (douyinCollectEnabled ? '抖音直播链接已绑定，正在开始采集' : '抖音直播链接已保存，可随时开始采集')
+        : '已清除抖音直播链接并停止采集');
+    }
+  };
+
   const selectLiveRoom = async (nextRoom: LiveRoomSummary) => {
     if (nextRoom.id === room?.id) {
       setRoomMenuOpen(false);
@@ -5736,7 +5745,10 @@ export function LiveStudio({
           <button type="button" className="xlDarkButton" title="保存直播间设置、全部分镜及数字人成片关联" aria-label="保存直播间" disabled={roomLoading || roomSaving || scriptVideoBatchBusy} onClick={() => void saveLiveRoom()}>{roomSaving || roomLoading ? <LoaderCircle className="xlVoiceSpinner" size={15} /> : <Save size={15} />}{roomSaving ? '正在保存' : roomLoading ? '正在加载' : '保存直播间'}</button>
           <button type="button" className="xlDarkButton" onClick={() => setDialog('settings')}><Settings2 size={15} />直播设置</button>
           {onAir || (liveRun && ['preparing', 'ready', 'starting', 'live', 'stopping'].includes(liveRun.status)) ? (
-            <button className="xlLiveButton danger" type="button" disabled={liveRun?.status === 'stopping'} onClick={() => void stopLive()}><CircleStop size={16} />{liveRun?.status === 'stopping' ? '正在结束' : onAir ? '结束直播' : '取消开播'} {onAir && <span>{elapsed}</span>}</button>
+            <>
+              <button type="button" className="xlDarkButton" title="绑定开播后的抖音直播链接" aria-label="绑定开播后的抖音直播链接" onClick={() => { setRoomMenuOpen(false); setDialog('douyinCollector'); }}><Radio size={15} />抖音数据</button>
+              <button className="xlLiveButton danger" type="button" disabled={liveRun?.status === 'stopping'} onClick={() => void stopLive()}><CircleStop size={16} />{liveRun?.status === 'stopping' ? '正在结束' : onAir ? '结束直播' : '取消开播'} {onAir && <span>{elapsed}</span>}</button>
+            </>
           ) : (
           <button className="xlLiveButton" type="button" title="开播编排" aria-label="开播编排" onClick={() => { setRoomMenuOpen(false); setDialog('livePlatform'); }}><Radio size={16} />开播编排</button>
           )}
@@ -6352,7 +6364,7 @@ export function LiveStudio({
                 <label><span>抖音直播页面链接</span><input value={douyinLiveUrl} onChange={(event) => { const value = event.target.value; setDouyinLiveUrl(value); if (!value.trim()) setDouyinCollectEnabled(false); }} placeholder="https://live.douyin.com/直播间号" inputMode="url" maxLength={1000} /></label>
                 <label className="xlDouyinCollectorToggle"><input type="checkbox" checked={douyinCollectEnabled} disabled={!douyinLiveUrl.trim()} onChange={(event) => setDouyinCollectEnabled(event.target.checked)} /><span>持续接收评论、点赞、礼物、关注和进场事件</span></label>
               </div>
-              <p>需要先部署并配置 DyHub 采集服务。商品点击、订单和 GMV 需要独立的订单回传。{douyinDataSource?.lastError ? ` 最近错误：${douyinDataSource.lastError}` : ''}</p>
+              <p>开播前可以留空；抖音开播后复制直播间链接，再回到这里绑定并开始采集。需要先部署并配置 DyHub 采集服务。商品点击、订单和 GMV 需要独立的订单回传。{douyinDataSource?.lastError ? ` 最近错误：${douyinDataSource.lastError}` : ''}</p>
             </section>
 
             <div className="xlPlatformCenterGrid">
@@ -6409,6 +6421,24 @@ export function LiveStudio({
             </div>
           </div>
           <footer className="xlPlatformCenterFooter">{!windowCaptureMode && <label className="xlPlatformTerms"><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>已确认推流地址合法，连接测试不代表平台授权</span></label>}<div><button type="button" onClick={() => setDialog(null)}>关闭</button><button type="button" disabled={!platformPreflightReady || (!windowCaptureMode && !termsAccepted) || liveRunBusy} onClick={() => void completeLivePreflight()}>{liveRunBusy ? <LoaderCircle className="xlVoiceSpinner" size={14} /> : <ShieldCheck size={14} />}{liveRunBusy ? (windowCaptureMode ? '打开节目窗口中' : '服务端检查中') : (windowCaptureMode ? '打开节目输出窗口' : '完成开播预检')}</button></div></footer>
+        </section>
+      </div>}
+
+      {dialog === 'douyinCollector' && <div className="xlModalBackdrop" onMouseDown={() => setDialog(null)}>
+        <section className="xlModal xlLivePlatformModal xlDouyinCollectorModal" role="dialog" aria-modal="true" aria-label="绑定抖音直播数据" onMouseDown={(event) => event.stopPropagation()}>
+          <header><span><Link2 size={17} /><strong>绑定抖音直播数据</strong></span><button type="button" aria-label="关闭抖音数据绑定" onClick={() => setDialog(null)}><X size={17} /></button></header>
+          <div className="xlPlatformCenterBody xlDouyinCollectorBody">
+            <p className="xlDouyinCollectorIntro">请先在抖音直播伴侣中开播，复制开播后的直播间页面链接，粘贴到下面即可绑定当前直播间。</p>
+            <section className="xlDouyinCollectorPanel" aria-label="抖音直播数据采集">
+              <header><span><Radio size={16} /><strong>当前直播间采集</strong></span><em>{douyinCollectorStatusLabel(douyinDataSource, douyinCollectEnabled)}</em></header>
+              <div className="xlDouyinCollectorFields">
+                <label><span>抖音直播页面链接</span><input autoFocus value={douyinLiveUrl} onChange={(event) => { const value = event.target.value; setDouyinLiveUrl(value); if (!value.trim()) setDouyinCollectEnabled(false); }} placeholder="https://live.douyin.com/直播间号" inputMode="url" maxLength={1000} /></label>
+                <label className="xlDouyinCollectorToggle"><input type="checkbox" checked={douyinCollectEnabled} disabled={!douyinLiveUrl.trim()} onChange={(event) => setDouyinCollectEnabled(event.target.checked)} /><span>持续接收评论、点赞、礼物、关注和进场事件</span></label>
+              </div>
+              <p>保存后会立即绑定当前直播间；需要先部署并配置 DyHub 采集服务。{douyinDataSource?.lastError ? ` 最近错误：${douyinDataSource.lastError}` : ''}</p>
+            </section>
+          </div>
+          <footer className="xlPlatformCenterFooter"><span className="xlDouyinCollectorFooterHint">直播结束后可回来关闭采集或清除链接。</span><div><button type="button" onClick={() => setDialog(null)}>稍后绑定</button><button type="button" disabled={roomSaving} onClick={() => void saveDouyinCollector()}>{roomSaving ? <LoaderCircle className="xlVoiceSpinner" size={14} /> : <Save size={14} />}{roomSaving ? '保存中' : douyinLiveUrl.trim() ? (douyinCollectEnabled ? '保存并开始采集' : '保存链接') : '清除链接并停止采集'}</button></div></footer>
         </section>
       </div>}
 
