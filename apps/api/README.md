@@ -80,7 +80,9 @@ API 容器启动时自动执行 `alembic upgrade head`。浏览器保存直播�
 
 ## 抖音真实数据接入
 
-后端提供 `/api/v1/douyin/oauth/*` 和 `/api/v1/douyin/live-bindings/*` 接口。OAuth 回调会把 access token、refresh token 用 `PLATFORM_ENCRYPTION_KEY` 加密保存，响应中不会返回令牌。抖音开放平台的 OAuth 只授予账号级开放 API 权限；评论、点赞、礼物和粉丝团数据使用抖音审核通过的“直播小玩法”应用，必须把玩法挂载到直播间后，才能启动直播数据任务。
+打开前端的 `/platforms` 页面，可授权抖音账号、绑定直播玩法、复制回调地址，并启动或停止数据任务。服务端需要先配置 `DOUYIN_CLIENT_KEY`、`DOUYIN_CLIENT_SECRET`、`PLATFORM_ENCRYPTION_KEY`，并将 `DOUYIN_REDIRECT_URI` 设置为已在抖音开放平台备案的 `https://你的域名/api/v1/douyin/oauth/callback`。同时设置 `DOUYIN_LIVE_CALLBACK_BASE_URL=https://你的域名`，让界面生成可从公网访问的玩法回调地址。变更环境变量后需重启服务。
+
+后端提供 `/api/v1/douyin/oauth/*` 和 `/api/v1/douyin/live-bindings/*` 接口。OAuth 回调会把 access token、refresh token 用 `PLATFORM_ENCRYPTION_KEY` 加密保存，响应中不会返回令牌；浏览器完成授权后返回 `/platforms`。抖音开放平台的 OAuth 只授予账号级开放 API 权限；评论、点赞、礼物和粉丝团数据使用抖音审核通过的“直播小玩法”应用，必须把玩法挂载到直播间后，才能启动直播数据任务。
 
 直播玩法申请通过后，在控制台创建绑定时提交 `roomid`、玩法 `appid`、玩法 access token 和回调 secret。将返回的 `callbackUrl` 配置到抖音玩法服务端，回调会按官方 MD5 + Base64 规则验签、按 `msg_id` 去重，并写入 `platform_live_events`，用户分析和市场洞察接口会自动使用这些真实事件。
 

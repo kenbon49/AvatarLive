@@ -1154,6 +1154,7 @@ img, video, canvas { display: block; }
 .xlLivePlatformModal .xlCaptureModeChoice button.active { border-color: var(--blue) !important; color: var(--blue-dark) !important; background: var(--blue-soft) !important; font-weight: 700; }
 .xlLivePlatformModal .xlCaptureModeChoice button:disabled { opacity: .5; cursor: not-allowed; }
 .xlLivePlatformModal .xlCaptureModeHint { max-width: 64ch; margin-top: 12px; color: #69738b; font-size: 11px; line-height: 1.5; }
+.xlLivePlatformModal .xlCaptureModeHint a { color: #3454cf; text-decoration: underline; }
 .xlLivePlatformModal .xlProgramVideoOptions { max-width: 380px; color: #65718b; font-size: 12px; }
 .xlLivePlatformModal .xlProgramVideoOptions strong { color: var(--ink); font-size: 12px; }
 .xlLivePlatformModal .xlProgramVideoOptions input { accent-color: var(--blue); }

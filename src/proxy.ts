@@ -4,6 +4,11 @@ const apiUpstream = (process.env.API_UPSTREAM || 'http://localhost:8000').replac
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  // Douyin sends signed server callbacks without a browser session.
+  // The API verifies the callback signature before accepting events.
+  if (request.method === 'POST' && /^\/api\/v1\/douyin\/live-bindings\/[^/]+\/webhook$/.test(path)) {
+    return NextResponse.next();
+  }
   if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
     const origin = request.headers.get('origin');
     const host = request.headers.get('host');

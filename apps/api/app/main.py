@@ -70,7 +70,12 @@ async def log_request_validation_error(request: Request, exc: RequestValidationE
 
 @app.middleware("http")
 async def check_mutating_origin(request: Request, call_next):
-    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+    signed_douyin_webhook = (
+        request.method == "POST"
+        and request.url.path.startswith(f"{settings.api_prefix}/douyin/live-bindings/")
+        and request.url.path.endswith("/webhook")
+    )
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and not signed_douyin_webhook:
         origin = request.headers.get("origin")
         forwarded_host = request.headers.get("x-forwarded-host", "")
         forwarded_proto = request.headers.get("x-forwarded-proto", "https")

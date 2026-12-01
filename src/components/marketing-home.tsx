@@ -26,7 +26,7 @@ const featuredModules = [
   {
     slug: 'platforms',
     title: '多平台推流',
-    href: '/app/platforms',
+    href: '/platforms',
     description: '平台配置、状态监控、异常提醒。',
   },
 ];

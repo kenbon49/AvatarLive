@@ -6313,6 +6313,7 @@ export function LiveStudio({
               </>}
             </section>
             <div className="xlPlatformSummary"><span><Radio size={15} /><strong>输出</strong>{windowCaptureMode ? `${captureOrientation === 'portrait' ? '9:16' : '16:9'} · ${outputConfig.resolution} · ${outputConfig.frameRate}` : `${outputConfig.protocol} · ${outputConfig.resolution} · ${outputConfig.frameRate} · ${outputConfig.codec}`}</span>{!windowCaptureMode && <label className="xlPlatformSource"><strong>画面来源</strong><select value={mediaSourceKind} onChange={(event) => setMediaSourceKind(event.target.value as 'browser_ingest' | 'test_pattern')}><option value="browser_ingest">浏览器媒体网关</option><option value="test_pattern">测试画面（仅联调）</option></select></label>}</div>
+            <p className="xlCaptureModeHint">抖音账号授权和评论、点赞等直播玩法事件请前往 <Link href="/platforms">平台连接</Link> 配置。</p>
 
             <div className="xlPlatformCenterGrid">
               {!windowCaptureMode && <section className="xlRtmpConnections">

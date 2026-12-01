@@ -54,7 +54,7 @@ export const moduleEntries: ModuleEntry[] = [
     slug: 'platforms',
     title: '多平台推流',
     eyebrow: 'Multi Stream',
-    href: '/app/platforms',
+    href: '/platforms',
     description: '统一管理抖音、快手、淘宝、视频号等平台推流地址和直播状态。',
     tags: ['RTMP', 'SRT', 'WebRTC'],
     metric: '平台故障隔离',

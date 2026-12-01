@@ -13,6 +13,7 @@ import secrets
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -56,6 +57,12 @@ callback_rate_limiter = FixedWindowRateLimiter()
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _oauth_callback_error(request: Request, reason: str, detail: str, status_code: int) -> RedirectResponse:
+    if "text/html" in request.headers.get("accept", ""):
+        return RedirectResponse(url=f"/platforms?douyin=error&reason={reason}", status_code=status.HTTP_303_SEE_OTHER)
+    raise HTTPException(status_code=status_code, detail=detail)
 
 
 def _aware(value: datetime) -> datetime:
@@ -154,18 +161,19 @@ def start_oauth(db: Session = Depends(get_db), user: User = Depends(require_user
 
 @router.get("/oauth/callback", response_model=DouyinConnectionResponse)
 async def oauth_callback(
+    request: Request,
     code: str | None = Query(default=None),
     state: str | None = Query(default=None),
     error: str | None = Query(default=None),
     db: Session = Depends(get_db),
-) -> DouyinConnectionResponse:
+) -> DouyinConnectionResponse | RedirectResponse:
     if error:
-        raise HTTPException(status_code=400, detail=f"抖音授权被拒绝: {error[:200]}")
+        return _oauth_callback_error(request, "denied", f"抖音授权被拒绝: {error[:200]}", 400)
     if not code or not state:
-        raise HTTPException(status_code=400, detail="缺少抖音授权 code 或 state")
+        return _oauth_callback_error(request, "missing_code", "缺少抖音授权 code 或 state", 400)
     oauth_state = db.get(DouyinOAuthState, state)
     if oauth_state is None or oauth_state.used_at is not None or _aware(oauth_state.expires_at) <= _now():
-        raise HTTPException(status_code=400, detail="抖音授权 state 无效或已过期")
+        return _oauth_callback_error(request, "expired", "抖音授权 state 无效或已过期", 400)
     # Consume the one-time state before the network call to prevent replay.
     oauth_state.used_at = _now()
     db.commit()
@@ -178,11 +186,11 @@ async def oauth_callback(
             timeout=settings.douyin_api_timeout_seconds,
         )
     except (DouyinApiError, DouyinConfigurationError) as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return _oauth_callback_error(request, "exchange_failed", str(exc), 502)
     access_token = str(token.get("access_token") or "")
     open_id = str(token.get("open_id") or "")
     if not access_token or not open_id:
-        raise HTTPException(status_code=502, detail="抖音授权响应缺少 access_token 或 open_id")
+        return _oauth_callback_error(request, "invalid_token", "抖音授权响应缺少 access_token 或 open_id", 502)
     refresh_token = str(token.get("refresh_token") or "")
     connection = db.scalar(select(DouyinConnection).where(
         DouyinConnection.owner_id == oauth_state.owner_id,
@@ -203,7 +211,7 @@ async def oauth_callback(
         connection.refresh_token_ciphertext = encrypt_secret(refresh_token, connection.id)
     except SecretConfigurationError as exc:
         db.rollback()
-        raise HTTPException(status_code=503, detail="服务端未配置凭据加密密钥") from exc
+        return _oauth_callback_error(request, "encryption_key", "服务端未配置凭据加密密钥", 503)
     connection.access_token_expires_at = token_expiry(token.get("expires_in"))
     connection.refresh_token_expires_at = token_expiry(token.get("refresh_expires_in"))
     connection.scopes = _scope_text(token.get("scope"), settings.douyin_scopes)
@@ -211,6 +219,8 @@ async def oauth_callback(
     connection.last_error = None
     db.commit()
     db.refresh(connection)
+    if "text/html" in request.headers.get("accept", ""):
+        return RedirectResponse(url="/platforms?douyin=connected", status_code=status.HTTP_303_SEE_OTHER)
     return _connection_response(connection)
 
 
@@ -333,7 +343,10 @@ async def _run_task_action(binding: DouyinLiveBinding, action: str, message_type
                 msg_type=message_type,
                 timeout=settings.douyin_api_timeout_seconds,
             )
-            statuses[message_type] = "started" if action == "start" else ("stopped" if action == "stop" else "running")
+            if action == "start":
+                statuses[message_type] = "started"
+            elif action == "stop":
+                statuses[message_type] = "stopped"
             results[message_type] = {"ok": True, "response": response}
         except (DouyinApiError, ValueError) as exc:
             statuses[message_type] = "error"
