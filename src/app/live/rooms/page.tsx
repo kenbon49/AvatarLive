@@ -72,6 +72,11 @@ function formatPlaybackSeconds(value: number): string {
     .map((part) => String(part).padStart(2, '0')).join(':');
 }
 
+function dataSourceLabel(status: string | undefined, enabled: boolean | undefined): string {
+  if (!enabled && (!status || status === 'unconfigured' || status === 'stopped')) return '未采集';
+  return ({ connecting: '连接中', collecting: '采集中', reconnecting: '重连中', error: '连接异常' } as Record<string, string>)[status || ''] || '已停止';
+}
+
 function LiveRoomCover({ room }: { room: LiveRoomSummary }) {
   const avatarImage = AVATAR_IMAGES.get(room.avatarId || '') || null;
   const [source, setSource] = useState(room.coverUrl || avatarImage);
@@ -251,6 +256,21 @@ export default function LiveRoomListPage() {
                         <div className="liveRoomListCardHeader"><h2><Link href={`/live?studio=1&room=${encodeURIComponent(room.id)}`}>{room.name}</Link></h2><button type="button" className="liveRoomListDelete" title={`删除“${room.name}”`} aria-label={`删除“${room.name}”`} onClick={(event) => { deleteOpenerRef.current = event.currentTarget; setDeleteError(''); setDeleteTarget(room); }}><Trash2 size={16} /></button></div>
                         <small className="liveRoomListCardDate">创建于 {formatRoomDate(room.createdAt)}</small>
                         <div className="liveRoomListScript"><span>{room.scriptCount ? `${room.scriptCount} 段话术` : '直播话术'}{room.scriptTitle ? ` · ${room.scriptTitle}` : ''}</span><p>{room.scriptPreview || '暂无直播话术'}</p></div>
+                        <div className="liveRoomListDataSource"><span className={`liveRoomListCollectorStatus ${room.dataSourceStatus === 'collecting' ? 'active' : room.dataSourceStatus === 'error' ? 'error' : ''}`}><i />抖音数据：{dataSourceLabel(room.dataSourceStatus, room.dataSourceEnabled)}</span>{room.douyinLiveUrl && <span className="liveRoomListDouyinUrl" title={room.douyinLiveUrl}>已配置直播链接</span>}</div>
+                        <div className="liveRoomListMetrics" aria-label="直播数据摘要">
+                          <span><strong>{room.receivedEventCount ?? 0}</strong><small>互动事件</small></span>
+                          <span><strong>{room.interactiveUserCount ?? 0}</strong><small>互动用户</small></span>
+                          <span><strong>{room.commentCount ?? 0}</strong><small>评论</small></span>
+                          <span><strong>{room.likeCount ?? 0}</strong><small>点赞</small></span>
+                          <span><strong>{room.giftCount ?? 0}</strong><small>礼物</small></span>
+                          <span><strong>{room.productClickCount ?? 0}</strong><small>商品点击</small></span>
+                          <span><strong>{room.orderCount ?? 0}</strong><small>订单</small></span>
+                        </div>
+                        <nav className="liveRoomListReports" aria-label={`${room.name}报告`}>
+                          <Link href={`/live-analytics?roomId=${encodeURIComponent(room.id)}`}>直播分析</Link>
+                          <Link href={`/user-analytics?roomId=${encodeURIComponent(room.id)}`}>用户分析</Link>
+                          <Link href={`/market-insights?roomId=${encodeURIComponent(room.id)}`}>市场洞察</Link>
+                        </nav>
                         <div className="liveRoomListCardBottom"><span className="liveRoomListDuration"><Clock3 size={15} /><span>累计时长</span><strong>{formatPlaybackSeconds(room.totalPlaybackSeconds ?? 0)}</strong></span><Link className="liveRoomListOpen" href={`/live?studio=1&room=${encodeURIComponent(room.id)}`}>进入控制台<ArrowRight size={15} /></Link></div>
                       </div>
                     </article>)}

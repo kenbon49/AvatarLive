@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   Sparkles,
   Tv,
-  Waves,
 } from 'lucide-react';
 
 const iconClass = 'icon';
@@ -26,8 +25,6 @@ export function ModuleIcon({ slug }: { slug: string }) {
       return <FileStack className={iconClass} />;
     case 'knowledge':
       return <DatabaseZap className={iconClass} />;
-    case 'platforms':
-      return <Waves className={iconClass} />;
     case 'moderation':
       return <ShieldCheck className={iconClass} />;
     case 'reports':

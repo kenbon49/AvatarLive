@@ -123,6 +123,7 @@ import {
   type ProductCatalogItem,
   type ProductInput,
 } from '@/lib/live-room-api';
+import { getLiveRoomDataSource, type LiveRoomDataSource } from '@/lib/live-room-api';
 import { buildLiveRoomConfigChanges } from '@/lib/live-room-patch';
 import {
   createLiveRun,
@@ -905,6 +906,8 @@ const createDefaultRoomConfig = (selectedAvatarId = FEATURED_LIVE_AVATAR_ID): Li
   outputConfig: { resolution: '1080p', frameRate: '25 fps', codec: 'H.264', protocol: 'RTMP' },
   selectedPlatforms: [],
   selectedPlatformConnectionIds: [],
+  douyinLiveUrl: null,
+  douyinCollectEnabled: false,
   assets: { image: [], video: [] },
   importedMaterialImages: [],
   });
@@ -917,6 +920,11 @@ type RtmpConnectionDraft = {
   streamKey: string;
   status: PlatformConnection['status'];
 };
+
+function douyinCollectorStatusLabel(source: LiveRoomDataSource | null, enabled: boolean): string {
+  if (!enabled) return '未启用';
+  return ({ connecting: '连接中', collecting: '采集中', reconnecting: '重连中', error: '连接异常', stopped: '已停止', unconfigured: '待配置' } as Record<string, string>)[source?.status || ''] || '等待保存';
+}
 
 const EMPTY_RTMP_DRAFT: RtmpConnectionDraft = {
   name: '',
@@ -1545,6 +1553,9 @@ export function LiveStudio({
   const [outputConfig, setOutputConfig] = useState<OutputConfig>(supportedOutputConfig());
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const [selectedPlatformConnectionIds, setSelectedPlatformConnectionIds] = useState<string[]>([]);
+  const [douyinLiveUrl, setDouyinLiveUrl] = useState('');
+  const [douyinCollectEnabled, setDouyinCollectEnabled] = useState(false);
+  const [douyinDataSource, setDouyinDataSource] = useState<LiveRoomDataSource | null>(null);
   const [mediaSourceKind, setMediaSourceKind] = useState<'browser_ingest' | 'test_pattern'>('browser_ingest');
   const [platformConnections, setPlatformConnections] = useState<PlatformConnection[]>([]);
   const [platformConnectionsLoading, setPlatformConnectionsLoading] = useState(false);
@@ -1884,6 +1895,8 @@ export function LiveStudio({
     outputConfig,
     selectedPlatforms,
     selectedPlatformConnectionIds,
+    douyinLiveUrl: douyinLiveUrl.trim() || null,
+    douyinCollectEnabled: douyinCollectEnabled && Boolean(douyinLiveUrl.trim()),
     assets,
     importedMaterialImages,
   }), [
@@ -1904,6 +1917,8 @@ export function LiveStudio({
     storyboardScriptId,
     selectedPlatformConnectionIds,
     selectedPlatforms,
+    douyinLiveUrl,
+    douyinCollectEnabled,
     selectedTemplateId,
     selectedTemplatePage,
     selectedVoiceId,
@@ -2282,6 +2297,8 @@ export function LiveStudio({
     setOutputConfig(supportedOutputConfig(config.outputConfig));
     setSelectedPlatforms(config.selectedPlatforms);
     setSelectedPlatformConnectionIds(config.selectedPlatformConnectionIds ?? []);
+    setDouyinLiveUrl(config.douyinLiveUrl ?? '');
+    setDouyinCollectEnabled(Boolean(config.douyinCollectEnabled));
     setAssets(config.assets);
     const restoredMaterialImages = config.importedMaterialImages ?? [];
     importedMaterialImagesRef.current = restoredMaterialImages;
@@ -2350,6 +2367,8 @@ export function LiveStudio({
     setOutputConfig(supportedOutputConfig(config.outputConfig));
     setSelectedPlatforms(config.selectedPlatforms);
     setSelectedPlatformConnectionIds(config.selectedPlatformConnectionIds ?? []);
+    setDouyinLiveUrl(config.douyinLiveUrl ?? '');
+    setDouyinCollectEnabled(Boolean(config.douyinCollectEnabled));
     setAssets(config.assets);
     importedMaterialImagesRef.current = [];
     setImportedMaterialImages([]);
@@ -2401,6 +2420,20 @@ export function LiveStudio({
     };
     void initializeRoom();
   }, [entered, room, applyRoom, requestedRoomId]);
+
+  useEffect(() => {
+    if (!room?.id || (!douyinCollectEnabled && dialog !== 'livePlatform')) {
+      setDouyinDataSource(null);
+      return;
+    }
+    let cancelled = false;
+    const refresh = () => void getLiveRoomDataSource(room.id).then((source) => {
+      if (!cancelled) setDouyinDataSource(source);
+    }).catch(() => undefined);
+    refresh();
+    const timer = window.setInterval(refresh, 5000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [dialog, douyinCollectEnabled, room?.id]);
 
   useEffect(() => {
     if (!liveRun || !['preparing', 'ready', 'starting', 'live', 'stopping'].includes(liveRun.status)) return;
@@ -6313,7 +6346,14 @@ export function LiveStudio({
               </>}
             </section>
             <div className="xlPlatformSummary"><span><Radio size={15} /><strong>输出</strong>{windowCaptureMode ? `${captureOrientation === 'portrait' ? '9:16' : '16:9'} · ${outputConfig.resolution} · ${outputConfig.frameRate}` : `${outputConfig.protocol} · ${outputConfig.resolution} · ${outputConfig.frameRate} · ${outputConfig.codec}`}</span>{!windowCaptureMode && <label className="xlPlatformSource"><strong>画面来源</strong><select value={mediaSourceKind} onChange={(event) => setMediaSourceKind(event.target.value as 'browser_ingest' | 'test_pattern')}><option value="browser_ingest">浏览器媒体网关</option><option value="test_pattern">测试画面（仅联调）</option></select></label>}</div>
-            <p className="xlCaptureModeHint">抖音账号授权和评论、点赞等直播玩法事件请前往 <Link href="/platforms">平台连接</Link> 配置。</p>
+            <section className="xlDouyinCollectorPanel" aria-label="抖音直播数据采集">
+              <header><span><Radio size={16} /><strong>抖音直播数据采集</strong></span><em>{douyinCollectorStatusLabel(douyinDataSource, douyinCollectEnabled)}</em></header>
+              <div className="xlDouyinCollectorFields">
+                <label><span>抖音直播页面链接</span><input value={douyinLiveUrl} onChange={(event) => { const value = event.target.value; setDouyinLiveUrl(value); if (!value.trim()) setDouyinCollectEnabled(false); }} placeholder="https://live.douyin.com/直播间号" inputMode="url" maxLength={1000} /></label>
+                <label className="xlDouyinCollectorToggle"><input type="checkbox" checked={douyinCollectEnabled} disabled={!douyinLiveUrl.trim()} onChange={(event) => setDouyinCollectEnabled(event.target.checked)} /><span>持续接收评论、点赞、礼物、关注和进场事件</span></label>
+              </div>
+              <p>需要先部署并配置 DyHub 采集服务。商品点击、订单和 GMV 需要独立的订单回传。{douyinDataSource?.lastError ? ` 最近错误：${douyinDataSource.lastError}` : ''}</p>
+            </section>
 
             <div className="xlPlatformCenterGrid">
               {!windowCaptureMode && <section className="xlRtmpConnections">

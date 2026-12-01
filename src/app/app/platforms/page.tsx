@@ -1,5 +1,5 @@
-import { ModulePage } from '@/components/module-page';
+import { notFound } from 'next/navigation';
 
-export default function Page() {
-  return <ModulePage slug="platforms" />;
+export default function RemovedPlatformsModulePage() {
+  notFound();
 }

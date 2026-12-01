@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight, CircleHelp, Images, PlugZap, Radio, Sparkles } from 'lucide-react';
+import { ChevronRight, CircleHelp, Images, Radio, Sparkles } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ServiceCenter } from '@/components/service-center';
@@ -12,7 +12,6 @@ type Account = { email: string; username: string | null; role: 'admin' | 'user' 
 export function ProductShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const live = pathname === '/live' || pathname.startsWith('/live/');
-  const platforms = pathname === '/platforms';
   const library = pathname === '/';
   const [serviceOpen, setServiceOpen] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
@@ -41,10 +40,6 @@ export function ProductShell({ children }: { children: React.ReactNode }) {
           <Link className={live ? 'active' : ''} href="/live">
             <Radio size={18} />
             <span>直播</span>
-          </Link>
-          <Link className={platforms ? 'active' : ''} href="/platforms">
-            <PlugZap size={18} />
-            <span>平台连接</span>
           </Link>
         </nav>
 

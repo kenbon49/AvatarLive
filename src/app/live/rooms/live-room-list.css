@@ -35,6 +35,20 @@
 .liveRoomListScript { min-width: 0; margin-top: 18px; }
 .liveRoomListScript > span { display: block; overflow: hidden; color: #55585e; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .liveRoomListScript p { margin: 8px 0 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: #74777e; font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; }
+.liveRoomListDataSource { margin-top: 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #76808a; font-size: 10px; }
+.liveRoomListCollectorStatus { min-width: 0; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.liveRoomListCollectorStatus i { width: 6px; height: 6px; border-radius: 50%; background: #aeb5bc; }
+.liveRoomListCollectorStatus.active i { background: #19826c; box-shadow: 0 0 0 3px rgba(25, 130, 108, .12); }
+.liveRoomListCollectorStatus.error i { background: #c23e3e; }
+.liveRoomListDouyinUrl { color: #19826c; white-space: nowrap; }
+.liveRoomListMetrics { margin-top: 10px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.liveRoomListMetrics span { min-width: 0; padding: 5px 3px; border-radius: 4px; text-align: center; background: #f6f8fa; }
+.liveRoomListMetrics strong, .liveRoomListMetrics small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.liveRoomListMetrics strong { color: #2d3d4b; font-size: 13px; line-height: 1.3; }
+.liveRoomListMetrics small { margin-top: 2px; color: #89939d; font-size: 9px; }
+.liveRoomListReports { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
+.liveRoomListReports a { color: #3454cf; font-size: 10px; white-space: nowrap; }
+.liveRoomListReports a:hover { text-decoration: underline; }
 .liveRoomListCardBottom { margin-top: auto; padding-top: 10px; border-top: 1px solid #eef0f3; display: flex; align-items: end; justify-content: space-between; gap: 8px; }
 .liveRoomListDuration { min-width: 0; display: grid; grid-template-columns: 15px 1fr; align-items: center; gap: 3px 5px; color: #778191; font-size: 10px; }
 .liveRoomListDuration svg { color: #19826c; }

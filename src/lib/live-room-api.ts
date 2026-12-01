@@ -164,6 +164,8 @@ export type LiveRoomConfig = {
   outputConfig: LiveRoomOutputConfig;
   selectedPlatforms: string[];
   selectedPlatformConnectionIds: string[];
+  douyinLiveUrl?: string | null;
+  douyinCollectEnabled?: boolean;
   assets: Record<'image' | 'video', LiveRoomAssetItem[]>;
   importedMaterialImages?: LiveRoomMaterialImage[];
 };
@@ -186,6 +188,34 @@ export type LiveRoomSummary = Omit<LiveRoom, 'config'> & {
   scriptPreview?: string | null;
   scriptCount?: number;
   totalPlaybackSeconds?: number;
+  douyinLiveUrl?: string | null;
+  dataSourceStatus?: string;
+  dataSourceEnabled?: boolean;
+  externalRoomId?: string | null;
+  lastEventAt?: string | null;
+  receivedEventCount?: number;
+  interactiveUserCount?: number;
+  commentCount?: number;
+  likeCount?: number;
+  giftCount?: number;
+  followCount?: number;
+  viewerEnterCount?: number;
+  productClickCount?: number;
+  orderCount?: number;
+};
+
+export type LiveRoomDataSource = {
+  id: string;
+  liveRoomId: string;
+  platform: string;
+  sourceUrl: string;
+  externalRoomId: string;
+  status: string;
+  enabled: boolean;
+  lastError?: string | null;
+  lastEventAt?: string | null;
+  receivedEvents: number;
+  updatedAt: string;
 };
 
 export type LiveRoomScene = Pick<LiveRoomConfig, 'avatarId' | 'selectedTemplateId' | 'selectedTemplatePage' | 'layers'>;
@@ -277,6 +307,21 @@ export function listLiveRoomSummaries(limit = 50, offset = 0): Promise<LiveRoomS
     cache: 'no-store',
     signal: AbortSignal.timeout(15000),
   });
+}
+
+export function getLiveRoomDataSource(roomId: string): Promise<LiveRoomDataSource> {
+  return roomFetch(`/api/v1/live-rooms/${encodeURIComponent(roomId)}/data-source`, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(10000),
+  });
+}
+
+export function connectLiveRoomDataSource(roomId: string): Promise<LiveRoomDataSource> {
+  return roomFetch(`/api/v1/live-rooms/${encodeURIComponent(roomId)}/data-source/connect`, { method: 'POST' });
+}
+
+export function disconnectLiveRoomDataSource(roomId: string): Promise<LiveRoomDataSource> {
+  return roomFetch(`/api/v1/live-rooms/${encodeURIComponent(roomId)}/data-source/disconnect`, { method: 'POST' });
 }
 
 export function getLiveRoom(roomId: string): Promise<LiveRoom> {

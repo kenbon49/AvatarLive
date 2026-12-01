@@ -22,6 +22,8 @@ const CONFIG_FIELDS = [
   'outputConfig',
   'selectedPlatforms',
   'selectedPlatformConnectionIds',
+  'douyinLiveUrl',
+  'douyinCollectEnabled',
   'assets',
   'importedMaterialImages',
 ] as const satisfies readonly Exclude<keyof LiveRoomConfig, 'layers'>[];

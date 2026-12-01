@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from ...db.session import get_db
 from ...models.account import User
 from ...models.live_room import LiveRoom
+from ...models.live_run import LiveRun
+from ...models.live_room_data_source import LiveRoomDataSource
 from ...models.platform_event import PlatformLiveEvent
 from ...security.accounts import require_user
 
@@ -35,6 +37,75 @@ STOP_WORDS = {
     "这个", "那个", "可以", "怎么", "什么", "有没有", "多少", "真的", "还是", "我们", "你们",
     "直播", "商品", "东西", "一下", "一个", "请问", "想要", "购买", "看看", "支持", "现在",
 }
+
+
+@router.get("/overview")
+def overview(db: Session = Depends(get_db), user: User = Depends(require_user)) -> dict:
+    """Cumulative cross-room totals used by the service drawer."""
+    owner_filter = (
+        or_(LiveRoom.owner_id == user.id, LiveRoom.owner_id.is_(None))
+        if user.role == "admin" else LiveRoom.owner_id == user.id
+    )
+    rooms = db.execute(select(LiveRoom.id, LiveRoom.name).where(owner_filter).order_by(LiveRoom.name, LiveRoom.id)).all()
+    room_ids = [room.id for room in rooms]
+    by_room = {
+        room.id: {
+            "id": room.id,
+            "name": room.name,
+            "startedRuns": 0,
+            "durationSeconds": 0,
+            "receivedEvents": 0,
+            "interactiveUsers": 0,
+            "comments": 0,
+            "likes": 0,
+            "gifts": 0,
+            "follows": 0,
+            "viewerEnters": 0,
+            "productClicks": 0,
+            "orders": 0,
+            "actorIds": set(),
+        }
+        for room in rooms
+    }
+    now = datetime.now(timezone.utc)
+    for run in db.execute(select(LiveRun.live_room_id, LiveRun.started_at, LiveRun.stopped_at).where(LiveRun.live_room_id.in_(room_ids))).all() if room_ids else []:
+        item = by_room[run.live_room_id]
+        item["startedRuns"] += 1
+        if run.started_at:
+            end = run.stopped_at or now
+            item["durationSeconds"] += max(0, int((aware(end) - aware(run.started_at)).total_seconds()))
+    for event in db.scalars(select(PlatformLiveEvent).where(PlatformLiveEvent.live_room_id.in_(room_ids))) if room_ids else []:
+        item = by_room[event.live_room_id]
+        item["receivedEvents"] += 1
+        if event.actor_id:
+            item["actorIds"].add(event.actor_id)
+        label = {
+            "comment": "comments",
+            "like": "likes",
+            "gift": "gifts",
+            "follow": "follows",
+            "viewer_enter": "viewerEnters",
+            "product_click": "productClicks",
+            "order": "orders",
+        }.get(event.event_type)
+        if label:
+            item[label] += 1
+    source_rows = list(db.scalars(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id.in_(room_ids)))) if room_ids else []
+    source_status = Counter(source.status for source in source_rows)
+    for item in by_room.values():
+        item["interactiveUsers"] = len(item.pop("actorIds"))
+    room_stats = list(by_room.values())
+    totals = {key: sum(item[key] for item in room_stats) for key in (
+        "startedRuns", "durationSeconds", "receivedEvents", "comments", "likes", "gifts", "follows",
+        "viewerEnters", "productClicks", "orders", "interactiveUsers",
+    )}
+    totals["roomCount"] = len(room_stats)
+    return {
+        "generatedAt": now.isoformat(),
+        "summary": totals,
+        "rooms": room_stats,
+        "sourceStatus": dict(source_status),
+    }
 
 
 def aware(value: datetime) -> datetime:

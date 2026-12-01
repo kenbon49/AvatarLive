@@ -25,7 +25,10 @@ from ...schemas.live_room import (
 )
 from ...models.account import User
 from ...models.live_room import LiveRoomMedia, LiveRoomPlaybackSession, utc_now
+from ...models.live_room_data_source import LiveRoomDataSource
 from ...models.live_run import LiveRun
+from ...schemas.live_room_data_source import LiveRoomDataSourceResponse
+from ...services.douyin_collector import collector_manager, extract_douyin_room_id
 from ...security.accounts import owns, require_user
 from ...services.live_room_media import externalize_room_media, materialize_existing_room
 
@@ -130,6 +133,82 @@ def merge_config_changes(current: dict, payload: LiveRoomPatch) -> dict:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=detail) from exc
 
 
+def sync_data_source(db: Session, room_id: str, config: dict) -> LiveRoomDataSource | None:
+    """Keep the runtime collector row in sync with the room draft."""
+    source_url = (config.get("douyinLiveUrl") or "").strip()
+    enabled = bool(config.get("douyinCollectEnabled")) and bool(source_url)
+    source = db.scalar(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id == room_id))
+    if not source_url:
+        if source is not None:
+            source.enabled = False
+            source.status = "stopped"
+            source.updated_at = utc_now()
+        return source
+    external_room_id = extract_douyin_room_id(source_url)
+    changed = source is None or source.external_room_id != external_room_id or source.source_url != source_url
+    if source is None:
+        source = LiveRoomDataSource(
+            live_room_id=room_id,
+            platform="douyin",
+            source_url=source_url,
+            external_room_id=external_room_id,
+            status="stopped",
+            enabled=enabled,
+        )
+        db.add(source)
+        db.flush()
+    else:
+        source.source_url = source_url
+        source.external_room_id = external_room_id
+        source.enabled = enabled
+        source.updated_at = utc_now()
+        if not enabled:
+            source.status = "stopped"
+        elif changed:
+            source.status = "connecting"
+    return source
+
+
+def update_collector_after_save(source: LiveRoomDataSource | None, *, previous_room_id: str | None = None) -> None:
+    if source is None:
+        return
+    if source.enabled:
+        if previous_room_id and previous_room_id != source.external_room_id:
+            collector_manager.request_restart(source.id)
+            collector_manager.request_disconnect_room(previous_room_id)
+        else:
+            collector_manager.request_start(source.id)
+    else:
+        collector_manager.request_stop(source.id)
+
+
+def validate_data_source_config(config: dict) -> None:
+    source_url = (config.get("douyinLiveUrl") or "").strip()
+    if source_url:
+        try:
+            extract_douyin_room_id(source_url)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def source_response(source: LiveRoomDataSource | None, room_id: str) -> dict:
+    if source is None:
+        return {
+            "id": "",
+            "live_room_id": room_id,
+            "platform": "douyin",
+            "source_url": "",
+            "external_room_id": "",
+            "status": "unconfigured",
+            "enabled": False,
+            "last_error": None,
+            "last_event_at": None,
+            "received_events": 0,
+            "updated_at": utc_now(),
+        }
+    return source
+
+
 @router.get("", response_model=list[LiveRoomResponse], response_model_exclude_none=True)
 def list_rooms(
     offset: int = Query(default=0, ge=0),
@@ -217,12 +296,18 @@ def get_room_media(media_id: str, db: Session = Depends(get_db), user: User = De
 )
 def create_room(payload: LiveRoomCreate, db: Session = Depends(get_db), user: User = Depends(require_user)):
     config, _ = externalize_room_media(db, user.id, payload.config.model_dump(mode="json", by_alias=True))
-    return repository.create_live_room(
+    validate_data_source_config(config)
+    room = repository.create_live_room(
         db,
         name=payload.name,
         config=config,
         owner_id=user.id,
     )
+    source = sync_data_source(db, room.id, config)
+    db.commit()
+    db.refresh(room)
+    update_collector_after_save(source)
+    return room
 
 
 @router.get("/{room_id}", response_model=LiveRoomResponse, response_model_exclude_none=True)
@@ -252,14 +337,22 @@ def get_room_scene(room_id: str, db: Session = Depends(get_db), user: User = Dep
 def update_room(room_id: str, payload: LiveRoomUpdate, db: Session = Depends(get_db), user: User = Depends(require_user)):
     room = require_room(db, room_id, user)
     config, _ = externalize_room_media(db, room.owner_id, payload.config.model_dump(mode="json", by_alias=True))
+    validate_data_source_config(config)
     try:
-        return repository.update_live_room(
+        updated = repository.update_live_room(
             db,
             room,
             name=payload.name,
             config=config,
             expected_version=payload.expected_version,
         )
+        previous_source = db.scalar(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id == updated.id))
+        previous_room_id = previous_source.external_room_id if previous_source else None
+        source = sync_data_source(db, updated.id, config)
+        db.commit()
+        db.refresh(updated)
+        update_collector_after_save(source, previous_room_id=previous_room_id)
+        return updated
     except repository.LiveRoomVersionConflict as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -271,14 +364,22 @@ def update_room(room_id: str, payload: LiveRoomUpdate, db: Session = Depends(get
 def patch_room(room_id: str, payload: LiveRoomPatch, db: Session = Depends(get_db), user: User = Depends(require_user)):
     room = require_room(db, room_id, user)
     config, _ = externalize_room_media(db, room.owner_id, merge_config_changes(room.config, payload))
+    validate_data_source_config(config)
     try:
-        return repository.update_live_room(
+        updated = repository.update_live_room(
             db,
             room,
             name=payload.name or room.name,
             config=config,
             expected_version=payload.expected_version,
         )
+        previous_source = db.scalar(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id == updated.id))
+        previous_room_id = previous_source.external_room_id if previous_source else None
+        source = sync_data_source(db, updated.id, config)
+        db.commit()
+        db.refresh(updated)
+        update_collector_after_save(source, previous_room_id=previous_room_id)
+        return updated
     except repository.LiveRoomVersionConflict as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -309,5 +410,46 @@ def delete_room(room_id: str, db: Session = Depends(get_db), user: User = Depend
     has_run_history = db.scalar(select(LiveRun.id).where(LiveRun.live_room_id == room.id).limit(1))
     if has_run_history:
         raise HTTPException(status_code=409, detail="该直播间已有推流记录，暂不能删除")
+    source = db.scalar(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id == room.id))
+    if source:
+        collector_manager.request_stop(source.id)
     repository.delete_live_room(db, room)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{room_id}/data-source", response_model=LiveRoomDataSourceResponse, response_model_exclude_none=True)
+def get_data_source(room_id: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    room = require_room(db, room_id, user)
+    source = db.scalar(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id == room.id))
+    return source_response(source, room.id)
+
+
+@router.post("/{room_id}/data-source/connect", response_model=LiveRoomDataSourceResponse, response_model_exclude_none=True)
+def connect_data_source(room_id: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    room = require_room(db, room_id, user)
+    source = db.scalar(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id == room.id))
+    if source is None:
+        raise HTTPException(status_code=409, detail="请先保存抖音直播链接")
+    source.enabled = True
+    source.status = "connecting"
+    source.last_error = None
+    source.updated_at = utc_now()
+    db.commit()
+    db.refresh(source)
+    collector_manager.request_start(source.id)
+    return source
+
+
+@router.post("/{room_id}/data-source/disconnect", response_model=LiveRoomDataSourceResponse, response_model_exclude_none=True)
+def disconnect_data_source(room_id: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    room = require_room(db, room_id, user)
+    source = db.scalar(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id == room.id))
+    if source is None:
+        return source_response(None, room.id)
+    source.enabled = False
+    source.status = "stopped"
+    source.updated_at = utc_now()
+    db.commit()
+    db.refresh(source)
+    collector_manager.request_stop(source.id)
+    return source

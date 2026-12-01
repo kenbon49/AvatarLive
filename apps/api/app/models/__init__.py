@@ -1,6 +1,7 @@
 """Database models imported by Alembic metadata discovery."""
 
 from .live_room import LiveRoom, LiveRoomMedia, LiveRoomPlaybackSession
+from .live_room_data_source import LiveRoomDataSource
 from .live_run import LiveRun, LiveRunTarget
 from .platform_connection import PlatformConnection
 from .live_library import LiveRoomProduct, LiveRoomProductSelection, LiveRoomScriptLibrary, Product
@@ -22,6 +23,7 @@ from .account import (
 __all__ = [
     "LiveRoom",
     "LiveRoomMedia",
+    "LiveRoomDataSource",
     "LiveRun",
     "LiveRunTarget",
     "PlatformConnection",
@@ -30,6 +32,8 @@ __all__ = [
     "LiveRoomScriptLibrary",
     "Product",
     "PlatformLiveEvent",
+    # Kept in metadata so existing installations can drop/upgrade the
+    # historical tables cleanly. The old OAuth API is no longer mounted.
     "DouyinOAuthState",
     "DouyinConnection",
     "DouyinLiveBinding",

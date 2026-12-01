@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Activity, BarChart3, BookOpenText, ChevronRight, LifeBuoy, Rocket, TrendingUp, UsersRound, X } from 'lucide-react';
+import { API_BASE } from '@/lib/api';
 import styles from './service-center.module.css';
 
 const resources = [
@@ -17,6 +18,20 @@ const resources = [
 export function ServiceCenter({ open, onClose }: { open: boolean; onClose: () => void }) {
   const titleId = useId();
   const drawerRef = useRef<HTMLElement>(null);
+  const [overview, setOverview] = useState<{ summary: { roomCount: number; startedRuns: number; durationSeconds: number; receivedEvents: number; interactiveUsers: number; comments: number; likes: number; gifts: number; productClicks: number; orders: number } } | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setOverviewLoading(true);
+    fetch(`${API_BASE}/api/v1/business-analytics/overview`, { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() as Promise<typeof overview> : null)
+      .then((value) => { if (!cancelled) setOverview(value); })
+      .catch(() => { if (!cancelled) setOverview(null); })
+      .finally(() => { if (!cancelled) setOverviewLoading(false); });
+    return () => { cancelled = true; };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -48,6 +63,20 @@ export function ServiceCenter({ open, onClose }: { open: boolean; onClose: () =>
         <button className={styles.closeButton} type="button" aria-label="关闭服务与支持" onClick={onClose}><X size={18} /></button>
       </header>
       <div className={styles.content}>
+        <section className={styles.liveOverview} aria-label="直播总览">
+          <div className={styles.resourceHeading}><h3>直播总览</h3><span>{overviewLoading ? '读取中…' : overview ? `${overview.summary.roomCount} 个直播间` : '暂不可用'}</span></div>
+          {overview && <div className={styles.overviewGrid}>
+            <span><strong>{overview.summary.startedRuns}</strong><small>开播场次</small></span>
+            <span><strong>{Math.floor(overview.summary.durationSeconds / 3600)}h</strong><small>累计时长</small></span>
+            <span><strong>{overview.summary.receivedEvents}</strong><small>互动事件</small></span>
+            <span><strong>{overview.summary.interactiveUsers}</strong><small>互动用户</small></span>
+            <span><strong>{overview.summary.comments}</strong><small>评论</small></span>
+            <span><strong>{overview.summary.likes}</strong><small>点赞</small></span>
+            <span><strong>{overview.summary.gifts}</strong><small>礼物</small></span>
+            <span><strong>{overview.summary.productClicks}</strong><small>商品点击</small></span>
+            <span><strong>{overview.summary.orders}</strong><small>订单</small></span>
+          </div>}
+        </section>
         <section className={styles.resources} aria-label="更新、学习与报告">
           <div className={styles.resourceHeading}><h3>更新、学习与报告</h3></div>
           <div className={styles.resourceList}>{resources.map((item) => {

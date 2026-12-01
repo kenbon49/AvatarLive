@@ -51,16 +51,6 @@ export const moduleEntries: ModuleEntry[] = [
     action: '管理知识库',
   },
   {
-    slug: 'platforms',
-    title: '多平台推流',
-    eyebrow: 'Multi Stream',
-    href: '/platforms',
-    description: '统一管理抖音、快手、淘宝、视频号等平台推流地址和直播状态。',
-    tags: ['RTMP', 'SRT', 'WebRTC'],
-    metric: '平台故障隔离',
-    action: '配置推流平台',
-  },
-  {
     slug: 'moderation',
     title: '场控与风控',
     eyebrow: 'Safety Desk',
@@ -102,8 +92,8 @@ export const workflowSteps = [
     text: '上传 PPT、Word、Excel 和商品表，自动生成直播流程和知识库。',
   },
   {
-    title: '连接平台',
-    text: '配置抖音、快手、淘宝、视频号推流地址和弹幕事件来源。',
+    title: '配置直播数据',
+    text: '在每个直播间填写抖音直播链接，接收互动事件并查看分析。',
   },
   {
     title: 'AI 自动直播',
@@ -177,7 +167,6 @@ export const faqs = [
 
 export const statusCards = [
   { label: '当前直播', value: '0', detail: '暂无进行中直播', tone: 'neutral' },
-  { label: '平台连接', value: '3/4', detail: '视频号待授权', tone: 'good' },
   { label: 'AI 服务', value: '正常', detail: 'ASR / LLM / TTS 在线', tone: 'good' },
   { label: '风险待审', value: '7', detail: '建议开播前处理', tone: 'warn' },
 ];
@@ -185,7 +174,7 @@ export const statusCards = [
 export const recentTasks = [
   { title: '电商新品专场脚本', meta: 'PPT 解析完成，生成 18 个节点', state: '待预演' },
   { title: '数字人「晓岚」声线绑定', meta: '声线样本已入库', state: '可测试' },
-  { title: '抖音平台推流配置', meta: 'RTMP 地址已保存，弹幕权限待确认', state: '待检查' },
+  { title: '抖音直播数据采集', meta: '直播链接和互动事件采集状态', state: '待检查' },
   { title: '7 月运行月报', meta: '模板已生成，等待真实数据填充', state: '草稿' },
 ];
 

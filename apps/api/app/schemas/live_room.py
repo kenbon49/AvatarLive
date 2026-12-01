@@ -176,6 +176,10 @@ class LiveRoomConfig(CamelModel):
     output_config: LiveRoomOutputConfig
     selected_platforms: list[str] = Field(default_factory=list, max_length=50)
     selected_platform_connection_ids: list[str] = Field(default_factory=list, max_length=50)
+    # The URL is kept with the room draft so it is restored in the studio. The
+    # collector's runtime state lives in live_room_data_sources.
+    douyin_live_url: str | None = Field(default=None, max_length=1000)
+    douyin_collect_enabled: bool = False
     assets: LiveRoomAssets = Field(default_factory=LiveRoomAssets)
     imported_material_images: list[LiveRoomMaterialImage] = Field(default_factory=list, max_length=20)
 
@@ -218,6 +222,8 @@ class LiveRoomConfigChanges(CamelModel):
     output_config: LiveRoomOutputConfig | None = None
     selected_platforms: list[str] | None = Field(default=None, max_length=50)
     selected_platform_connection_ids: list[str] | None = Field(default=None, max_length=50)
+    douyin_live_url: str | None = Field(default=None, max_length=1000)
+    douyin_collect_enabled: bool | None = None
     assets: LiveRoomAssets | None = None
     imported_material_images: list[LiveRoomMaterialImage] | None = Field(default=None, max_length=20)
 
@@ -259,6 +265,20 @@ class LiveRoomSummary(CamelModel):
     script_preview: str | None = None
     script_count: int = 0
     total_playback_seconds: int = 0
+    douyin_live_url: str | None = None
+    data_source_status: str = "unconfigured"
+    data_source_enabled: bool = False
+    external_room_id: str | None = None
+    last_event_at: datetime | None = None
+    received_event_count: int = 0
+    interactive_user_count: int = 0
+    comment_count: int = 0
+    like_count: int = 0
+    gift_count: int = 0
+    follow_count: int = 0
+    viewer_enter_count: int = 0
+    product_click_count: int = 0
+    order_count: int = 0
 
 
 class LiveRoomResponse(LiveRoomSummary):

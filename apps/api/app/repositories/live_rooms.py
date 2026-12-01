@@ -10,7 +10,9 @@ from sqlalchemy import Select, func, select, update
 from sqlalchemy.orm import Session
 
 from ..models.live_room import LiveRoom, LiveRoomPlaybackSession, utc_now
+from ..models.live_room_data_source import LiveRoomDataSource
 from ..models.live_run import LiveRun
+from ..models.platform_event import PlatformLiveEvent
 
 
 YIJING_TEMPLATE_ID = re.compile(r"^yijing-(\d{1,6})$")
@@ -80,6 +82,32 @@ def list_live_room_summaries(db: Session, *, owner_id: str, offset: int = 0, lim
     if not rows:
         return []
     ids = [row["id"] for row in rows]
+    sources = {
+        source.live_room_id: source
+        for source in db.scalars(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id.in_(ids)))
+    }
+    event_stats: dict[str, dict] = {
+        room_id: {
+            "received_event_count": 0,
+            "interactive_user_ids": set(),
+            "comment_count": 0,
+            "like_count": 0,
+            "gift_count": 0,
+            "follow_count": 0,
+            "viewer_enter_count": 0,
+            "product_click_count": 0,
+            "order_count": 0,
+        }
+        for room_id in ids
+    }
+    for event in db.scalars(select(PlatformLiveEvent).where(PlatformLiveEvent.live_room_id.in_(ids))):
+        stats = event_stats[event.live_room_id]
+        stats["received_event_count"] += 1
+        if event.actor_id:
+            stats["interactive_user_ids"].add(event.actor_id)
+        key = f"{event.event_type}_count"
+        if key in stats:
+            stats[key] += 1
     duration_ms = {room_id: int(total or 0) for room_id, total in db.execute(
         select(LiveRoomPlaybackSession.live_room_id, func.sum(LiveRoomPlaybackSession.duration_ms))
         .where(LiveRoomPlaybackSession.live_room_id.in_(ids))
@@ -101,6 +129,17 @@ def list_live_room_summaries(db: Session, *, owner_id: str, offset: int = 0, lim
             **{key: value for key, value in row.items() if key != "config"},
             **_room_card_details(row["config"] or {}),
             "total_playback_seconds": duration_ms.get(row["id"], 0) // 1000,
+            "douyin_live_url": (row["config"] or {}).get("douyinLiveUrl"),
+            "data_source_status": sources[row["id"]].status if row["id"] in sources else "unconfigured",
+            "data_source_enabled": bool(sources[row["id"]].enabled) if row["id"] in sources else False,
+            "external_room_id": sources[row["id"]].external_room_id if row["id"] in sources else None,
+            "last_event_at": sources[row["id"]].last_event_at if row["id"] in sources else None,
+            **{
+                key: (len(value) if key == "interactive_user_ids" else value)
+                for key, value in event_stats[row["id"]].items()
+                if key != "interactive_user_ids"
+            },
+            "interactive_user_count": len(event_stats[row["id"]]["interactive_user_ids"]),
         }
         for row in rows
     ]

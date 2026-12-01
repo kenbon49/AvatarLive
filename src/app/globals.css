@@ -1155,6 +1155,17 @@ img, video, canvas { display: block; }
 .xlLivePlatformModal .xlCaptureModeChoice button:disabled { opacity: .5; cursor: not-allowed; }
 .xlLivePlatformModal .xlCaptureModeHint { max-width: 64ch; margin-top: 12px; color: #69738b; font-size: 11px; line-height: 1.5; }
 .xlLivePlatformModal .xlCaptureModeHint a { color: #3454cf; text-decoration: underline; }
+.xlDouyinCollectorPanel { margin-top: 14px; padding: 13px 14px; border: 1px solid #d9e4e4; border-radius: 8px; background: #f7fbfb; }
+.xlDouyinCollectorPanel > header { min-height: 0; padding: 0 0 9px; border: 0; display: flex; align-items: center; justify-content: space-between; color: #245c5a; }
+.xlDouyinCollectorPanel > header span { display: inline-flex; align-items: center; gap: 7px; }
+.xlDouyinCollectorPanel > header em { color: #19826c; font-size: 10px; font-style: normal; }
+.xlDouyinCollectorFields { display: grid; gap: 9px; }
+.xlDouyinCollectorFields > label:first-child { display: grid; gap: 5px; color: #596779; font-size: 11px; }
+.xlDouyinCollectorFields input[type="url"], .xlDouyinCollectorFields input:not([type]) { width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid #cbd8d8; border-radius: 5px; color: #27353f; background: #fff; font-size: 11px; outline: 0; }
+.xlDouyinCollectorFields input:focus { border-color: #2baaa2; box-shadow: 0 0 0 3px rgba(43, 170, 162, .12); }
+.xlDouyinCollectorToggle { display: inline-flex; align-items: center; gap: 7px; color: #526274; font-size: 11px; }
+.xlDouyinCollectorToggle input { accent-color: #19826c; }
+.xlDouyinCollectorPanel > p { margin: 9px 0 0; color: #778795; font-size: 10px; line-height: 1.5; }
 .xlLivePlatformModal .xlProgramVideoOptions { max-width: 380px; color: #65718b; font-size: 12px; }
 .xlLivePlatformModal .xlProgramVideoOptions strong { color: var(--ink); font-size: 12px; }
 .xlLivePlatformModal .xlProgramVideoOptions input { accent-color: var(--blue); }

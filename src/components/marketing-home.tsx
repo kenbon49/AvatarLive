@@ -23,12 +23,6 @@ const featuredModules = [
     href: '/app/scripts',
     description: '文档导入，生成流程与答案。',
   },
-  {
-    slug: 'platforms',
-    title: '多平台推流',
-    href: '/platforms',
-    description: '平台配置、状态监控、异常提醒。',
-  },
 ];
 
 export function MarketingHome() {

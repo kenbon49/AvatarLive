@@ -45,22 +45,20 @@ uvicorn app.main:app --reload --port 8000
 | GET/PUT | `/api/v1/live-rooms/{id}` | 读取或保存直播间配置 |
 | POST | `/api/v1/live-rooms/{id}/copy` | 复制直播间 |
 | POST | `/api/v1/live-rooms/{id}/publish` | 发布直播间配置 |
+| GET | `/api/v1/live-rooms/{id}/data-source` | 查询该直播间的抖音采集状态 |
+| POST | `/api/v1/live-rooms/{id}/data-source/connect` | 启动该直播间的 DyHub 采集 |
+| POST | `/api/v1/live-rooms/{id}/data-source/disconnect` | 停止该直播间的 DyHub 采集 |
 | GET/POST | `/api/v1/platform-connections` | 查询或新增加密的通用 RTMP 连接 |
 | GET/PUT | `/api/v1/platform-connections/{id}` | 读取或更新平台连接（不返回密钥） |
 | POST | `/api/v1/platform-connections/local-rtmp-self-test` | 向内置 SRS 短暂推送 H.264/AAC 测试画面，不连接外部平台 |
 | POST | `/api/v1/platform-connections/{id}/test` | 测试公网 RTMP 服务器可达性 |
-| GET | `/api/v1/douyin/oauth/start` | 创建抖音 OAuth 授权地址和一次性 state |
-| GET | `/api/v1/douyin/oauth/callback` | 接收抖音授权回调并加密保存令牌 |
-| GET/POST | `/api/v1/douyin/live-bindings` | 查询或绑定抖音直播玩法直播间 |
-| POST | `/api/v1/douyin/live-bindings/{id}/tasks/start` | 启动评论、点赞、礼物或粉丝团数据任务 |
-| POST | `/api/v1/douyin/live-bindings/{id}/tasks/stop` | 停止直播数据任务 |
-| POST | `/api/v1/douyin/live-bindings/{id}/webhook` | 接收并验签抖音直播玩法回调 |
 | POST | `/api/v1/live-runs/preflight` | 服务端权威开播预检（不通过时不会创建运行记录） |
 | POST | `/api/v1/live-runs` | 幂等创建持久化开播运行记录 |
 | GET | `/api/v1/live-runs/{id}` | 查询运行记录和目标状态 |
 | POST | `/api/v1/live-runs/{id}/start` | 启动媒体 supervisor，等待浏览器 WHIP 源并转推，或启动显式启用的测试源 |
 | POST | `/api/v1/live-runs/{id}/stop` | 请求停止运行记录并回收 FFmpeg/SRS 推流进程 |
 | GET | `/api/v1/live-analytics/report` | 查询当前账号直播运行、推流目标、本地预览和已接收互动事件报告 |
+| GET | `/api/v1/business-analytics/overview` | 查询所有直播间的服务总览统计 |
 
 ## 配置
 
@@ -75,20 +73,15 @@ uvicorn app.main:app --reload --port 8000
 - `SRS_INTERNAL_API_URL`：supervisor 检测浏览器源流状态的 SRS API，Compose 默认 `http://srs:1985`。
 - `SRS_PUBLIC_WHIP_PATH`：返回浏览器的同源 WHIP 路径，默认 `/rtc/v1/whip/`；Caddy 将其转发到 SRS。
 - `SRS_CANDIDATE`：SRS WebRTC 对浏览器公布的 IP，部署时必须设置为浏览器可达地址。
+- `DYHUB_BASE_URL`：独立 DyHub 管理 API 地址；为空时直播间采集保持未启用。
 
 API 容器启动时自动执行 `alembic upgrade head`。浏览器保存直播间时使用版本号做冲突检查，避免旧页面静默覆盖较新的配置。
 
 ## 抖音真实数据接入
 
-打开前端的 `/platforms` 页面，可授权抖音账号、绑定直播玩法、复制回调地址，并启动或停止数据任务。服务端需要先配置 `DOUYIN_CLIENT_KEY`、`DOUYIN_CLIENT_SECRET`、`PLATFORM_ENCRYPTION_KEY`，并将 `DOUYIN_REDIRECT_URI` 设置为已在抖音开放平台备案的 `https://你的域名/api/v1/douyin/oauth/callback`。同时设置 `DOUYIN_LIVE_CALLBACK_BASE_URL=https://你的域名`，让界面生成可从公网访问的玩法回调地址。变更环境变量后需重启服务。
+直播数据现在按直播间配置。打开直播间的“开播编排”，填写抖音直播页面链接并开启持续采集，服务端会从链接提取房间号，通过 `DYHUB_BASE_URL` 连接独立部署的 DyHub，再把 SSE 事件写入 `platform_live_events`。变更环境变量后需重启服务。
 
-后端提供 `/api/v1/douyin/oauth/*` 和 `/api/v1/douyin/live-bindings/*` 接口。OAuth 回调会把 access token、refresh token 用 `PLATFORM_ENCRYPTION_KEY` 加密保存，响应中不会返回令牌；浏览器完成授权后返回 `/platforms`。抖音开放平台的 OAuth 只授予账号级开放 API 权限；评论、点赞、礼物和粉丝团数据使用抖音审核通过的“直播小玩法”应用，必须把玩法挂载到直播间后，才能启动直播数据任务。
-
-直播玩法申请通过后，在控制台创建绑定时提交 `roomid`、玩法 `appid`、玩法 access token 和回调 secret。将返回的 `callbackUrl` 配置到抖音玩法服务端，回调会按官方 MD5 + Base64 规则验签、按 `msg_id` 去重，并写入 `platform_live_events`，用户分析和市场洞察接口会自动使用这些真实事件。
-
-旧版 `live.room.base`、`live.room.interactive`、`live.room.audience` 接口已于 2025-03-30 下线，不能用普通 OAuth 直接读取整场直播互动数据。联调前需要在抖音开放平台完成应用审核并准备 client key、client secret、HTTPS 回调地址、直播玩法 appid、玩法 access token 和回调 secret。
-
-官方文档： [OAuth 授权码](https://developer.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/account-permission/douyin-get-permission-code)、[获取 access token](https://developer.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/account-permission/get-access-token)、[直播玩法能力](https://developer.open-douyin.com/docs/resource/zh-CN/interaction/introduction/introduction/capabilitieslist)、[直播数据开放说明](https://developer.open-douyin.com/docs/resource/zh-CN/interaction/develop/server/live-room-scope/data-open/data-open-desc)。
+AvatarLive 只负责房间映射、事件落库和分析报表；DyHub 负责抖音页面采集和登录态。DyHub 不提供抖音官方订单、GMV 或商品点击数据，这些字段需要由订单系统或其他合规数据源回传到通用 webhook。
 
 通用 RTMP 连接将服务器地址与推流密钥分开保存，接口响应只包含密钥末四位。连接测试会拒绝内网、回环和保留地址，防止平台测试接口被用于 SSRF；测试通过仅代表服务器可达，不代表 OAuth、互动或电商权限已经授权。没有平台推流凭据时，可先运行本机 RTMP 自检：API 会生成两秒 H.264/AAC 测试画面并发布到内置 SRS，验证 FFmpeg、RTMP 和 SRS 链路后立即停止，不会连接任何外部平台。
 

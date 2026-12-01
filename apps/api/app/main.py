@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
-from .api.v1 import admin, auth, bailian_tts, billing, business_analytics, douyin, external_api_logs, health, live_analytics, live_library, live_rooms, live_runs, llm, platform_connections, platform_events, resources
+from .api.v1 import admin, auth, bailian_tts, billing, business_analytics, external_api_logs, health, live_analytics, live_library, live_rooms, live_runs, llm, platform_connections, platform_events, resources
 from .core.config import settings
 from .core.logging import setup_logging
 from .services.live_runs import media_supervisor
@@ -19,6 +19,7 @@ from .security.accounts import require_user
 from .db.session import SessionLocal
 from .security.settings_store import apply_api_settings
 from .services.external_api_logs import log_context
+from .services.douyin_collector import collector_manager
 
 
 @asynccontextmanager
@@ -29,7 +30,9 @@ async def lifespan(_: FastAPI):
     # A process-local supervisor cannot safely resume child PIDs after an API
     # restart; mark those rows failed rather than exposing a false LIVE state.
     media_supervisor.recover_orphaned_runs()
+    collector_manager.start()
     yield
+    await collector_manager.shutdown()
     media_supervisor.shutdown()
 
 
@@ -100,7 +103,6 @@ for protected_router in (llm.router, bailian_tts.router, live_rooms.router, live
                          platform_connections.router, live_runs.router, live_analytics.router, business_analytics.router, resources.router):
     app.include_router(protected_router, prefix=settings.api_prefix, dependencies=[Depends(require_user)])
 app.include_router(platform_events.router, prefix=settings.api_prefix)
-app.include_router(douyin.router, prefix=settings.api_prefix)
 
 
 @app.get("/")

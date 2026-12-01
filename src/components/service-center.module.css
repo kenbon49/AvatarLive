@@ -8,6 +8,15 @@
 .closeButton { width: 34px; height: 34px; border: 0; display: grid; place-items: center; background: transparent; color: #69777e; cursor: pointer; }
 .closeButton:hover { background: #f1f5f5; }
 .content { min-height: 0; padding: 24px 20px; overflow-y: auto; }
+.liveOverview { margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid #e6ebeb; }
+.liveOverview .resourceHeading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.liveOverview .resourceHeading h3 { margin-bottom: 12px; }
+.liveOverview .resourceHeading span { color: #819096; font-size: 10px; }
+.overviewGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.overviewGrid span { padding: 8px 5px; border-radius: 5px; text-align: center; background: #f4f8f7; }
+.overviewGrid strong, .overviewGrid small { display: block; }
+.overviewGrid strong { color: #146d68; font-size: 16px; line-height: 1.2; }
+.overviewGrid small { margin-top: 3px; color: #738087; font-size: 10px; }
 .resourceHeading h3 { margin: 0 0 14px; font-size: 14px; }
 .resourceList { display: grid; }
 .resourceItem { border-top: 1px solid #e6ebeb; }
