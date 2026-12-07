@@ -23,10 +23,19 @@ from ..models.live_room_data_source import LiveRoomDataSource
 from ..repositories import platform_events
 from ..schemas.platform_event import PlatformEventCreate
 from ..models.live_room import utc_now
+from .live_event_identity import actor_id
 
 
 ROOM_ID_PATTERN = re.compile(r"(?<!\d)(\d{6,30})(?!\d)")
 EVENT_TYPES = "chat,gift,member,like,follow,room,roomStatus"
+
+
+def _closed_state(message: str) -> str:
+    if "未开播" in message:
+        return "waiting"
+    if "已结束" in message:
+        return "ended"
+    return "reconnecting"
 
 
 def extract_douyin_room_id(source_url: str) -> str:
@@ -105,7 +114,7 @@ def _map_event(source: LiveRoomDataSource, raw: dict[str, Any]) -> PlatformEvent
         external_event_id=external_id,
         event_type=mapped,
         live_room_id=source.live_room_id,
-        actor_id=str(user.get("id") or user.get("secUid") or "") or None,
+        actor_id=actor_id("douyin", str(user.get("id") or ""), str(user.get("secUid") or "")),
         actor_name=str(user.get("nickname") or "") or None,
         actor_avatar_url=str(user.get("avatar") or "") or None,
         content=str(content) if content is not None else None,
@@ -220,7 +229,7 @@ class DouyinCollectorManager:
             detail = response.text[:500]
             raise RuntimeError(f"DyHub 连接失败（{response.status_code}）：{detail}")
 
-    async def _consume(self, client: httpx.AsyncClient, source: LiveRoomDataSource) -> None:
+    async def _consume(self, client: httpx.AsyncClient, source: LiveRoomDataSource) -> str | None:
         url = f"{settings.dyhub_base_url.rstrip('/')}/api/events"
         params = {"roomId": source.external_room_id, "types": EVENT_TYPES}
         async with client.stream("GET", url, params=params, timeout=None, headers={"Accept": "text/event-stream"}) as response:
@@ -240,7 +249,24 @@ class DouyinCollectorManager:
                 except json.JSONDecodeError:
                     continue
                 if isinstance(raw, dict):
+                    if raw.get("type") == "__connected":
+                        room = raw.get("room") or {}
+                        if isinstance(room, dict) and room.get("status") == "live":
+                            self._update_source(source.id, status="collecting", last_error=None)
+                        elif isinstance(room, dict) and room.get("status") in {"closed", "error"}:
+                            message = str(room.get("error") or "DyHub 房间连接已关闭")[:1000]
+                            state = _closed_state(message) if room["status"] == "closed" else "error"
+                            self._update_source(source.id, status=state, last_error=message)
+                            return state
+                        continue
                     self._store_event(source.id, raw)
+                    if raw.get("type") == "roomStatus":
+                        data = raw.get("data") or {}
+                        if isinstance(data, dict) and data.get("status") in {"closed", "error", "stopped"}:
+                            if data["status"] == "closed":
+                                return _closed_state(str(data.get("message") or ""))
+                            return "error" if data["status"] == "error" else "reconnecting"
+        return None
 
     async def _disconnect(self, room_id: str) -> None:
         if not settings.dyhub_base_url:
@@ -264,23 +290,21 @@ class DouyinCollectorManager:
             if payload is None:
                 return
             if raw.get("type") == "roomStatus":
-                status = (raw.get("data") or {}).get("status")
+                data = raw.get("data") or {}
+                status = data.get("status") if isinstance(data, dict) else None
                 if status in {"connecting", "live", "closed", "error", "stopped"}:
                     source.status = {
                         "connecting": "connecting",
                         "live": "collecting",
-                        "closed": "reconnecting",
+                        "closed": _closed_state(str(data.get("message") or "")),
                         "error": "error",
                         "stopped": "reconnecting",
                     }[status]
-                    if status == "error":
-                        source.last_error = str((raw.get("data") or {}).get("message") or "DyHub 房间连接异常")[:1000]
+                    source.last_error = str(data.get("message") or "DyHub 房间连接异常")[:1000] if status in {"closed", "error", "stopped"} else None
             _, duplicate = platform_events.create_event(db, platform="douyin", payload=payload)
             if not duplicate:
                 source.received_events += 1
             source.last_event_at = utc_now()
-            if source.status != "error":
-                source.last_error = None
             db.commit()
 
     async def _run(self, source_id: str) -> None:
@@ -308,8 +332,7 @@ class DouyinCollectorManager:
                     timeout = httpx.Timeout(20.0, connect=10.0, read=None)
                     async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
                         await self._connect(client, source_obj)
-                        self._update_source(source_id, status="collecting", last_error=None)
-                        await self._consume(client, source_obj)
+                        exit_state = await self._consume(client, source_obj)
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
@@ -320,10 +343,13 @@ class DouyinCollectorManager:
                         return
                     await asyncio.sleep(settings.dyhub_reconnect_seconds)
                 else:
-                    enabled = self._update_source(source_id, status="reconnecting", last_error=None)
+                    if exit_state in {"ended", "waiting", "error"}:
+                        enabled = self._update_source(source_id, status=exit_state)
+                    else:
+                        enabled = self._update_source(source_id, status="reconnecting")
                     if not enabled:
                         return
-                    await asyncio.sleep(settings.dyhub_reconnect_seconds)
+                    await asyncio.sleep(max(60, settings.dyhub_reconnect_seconds) if exit_state in {"ended", "waiting"} else settings.dyhub_reconnect_seconds)
         except asyncio.CancelledError:
             await self._disconnect(external_room_id)
             self._update_source(source_id, status="stopped")

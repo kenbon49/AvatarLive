@@ -48,12 +48,13 @@ function timestamp(value: string) {
 }
 
 function sourceName(value: string) {
-  return value === 'screen_ocr' ? '屏幕 OCR' : value;
+  return value === 'screen_ocr' ? '历史屏幕评论' : value;
 }
 
 export default function LiveAnalyticsPage() {
   const [days, setDays] = useState<number>(30);
   const [roomId, setRoomId] = useState('');
+  useEffect(() => { setRoomId(new URLSearchParams(window.location.search).get('roomId') || ''); }, []);
   const [reload, setReload] = useState(0);
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,7 +129,7 @@ export default function LiveAnalyticsPage() {
             {report.platforms.length ? report.platforms.map((item) => <div className={styles.dataRow} key={item.label}><span>{item.label}</span><strong>{item.starts}</strong></div>) : <p className={styles.empty}>所选周期暂无推流目标启动记录。</p>}
           </section>
           <section className={styles.section}><div className={styles.sectionHeading}><h3>已接收事件</h3><span>按接收时间统计</span></div>
-            {report.eventTypes.length ? report.eventTypes.map((item) => <div className={styles.dataRow} key={item.type}><span>{eventLabels[item.type] ?? item.type}</span><strong>{item.events}</strong></div>) : <p className={styles.empty}>所选周期暂无平台事件或 OCR 评论。</p>}
+            {report.eventTypes.length ? report.eventTypes.map((item) => <div className={styles.dataRow} key={item.type}><span>{eventLabels[item.type] ?? item.type}</span><strong>{item.events}</strong></div>) : <p className={styles.empty}>所选周期暂无平台事件。</p>}
           </section>
         </div>
         <section className={styles.section}><div className={styles.sectionHeading}><h3>事件来源</h3><span>只统计已进入本系统的事件</span></div>
@@ -142,7 +143,7 @@ export default function LiveAnalyticsPage() {
         </section>
         <section className={styles.section}><div className={styles.sectionHeading}><h3>数据范围</h3></div>
           <div className={styles.coverage}><div><strong>系统已记录</strong><span>直播间、场次状态与时间、推流目标启动、本地预览会话。预览仅代表本系统内观看，不是平台播放量。</span></div>
-            <div><strong>按接入情况接收</strong><span>屏幕 OCR 评论和已配置签名回调的平台事件。事件记录不代表平台全量互动；订单事件不等于已付款订单或 GMV。</span></div>
+            <div><strong>按接入情况接收</strong><span>已绑定抖音直播间的互动事件和已配置签名回调的平台事件。事件记录不代表平台全量互动；订单事件不等于已付款订单或 GMV。</span></div>
             <div><strong>尚无数据来源</strong><span>平台粉丝、曝光、播放量、流量来源、竞品账号、真实成交额与退款。365 天筛选只覆盖系统已保存的历史；平台数据需获得授权或导入官方数据后才能统计。</span></div></div>
         </section>
       </>}

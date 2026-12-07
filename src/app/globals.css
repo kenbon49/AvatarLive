@@ -1226,6 +1226,10 @@ img, video, canvas { display: block; }
 .xlDouyinCollectorBody { padding-top: 20px; padding-bottom: 20px; }
 .xlDouyinCollectorIntro { margin: 0; color: #59657d; font-size: 12px; line-height: 1.7; }
 .xlDouyinCollectorModal .xlDouyinCollectorPanel { margin-top: 16px; }
+.xlDouyinCollectorActivity { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; color: #245c5a; font-size: 11px; }
+.xlDouyinCollectorActivity span { color: #687d82; }
+.xlDouyinCollectorReports { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 15px; }
+.xlDouyinCollectorReports a { color: #1764c7; font-size: 11px; text-decoration: underline; }
 .xlDouyinCollectorFooterHint { min-width: 0; color: #68748b; font-size: 11px; line-height: 1.4; }
 .xlDouyinCollectorModal .xlPlatformCenterFooter { border-color: var(--line); justify-content: flex-end; }
 .xlDouyinCollectorModal .xlPlatformCenterFooter > div button { min-height: 36px; color: #516078; background: #eff1f6; font-size: 12px; }
@@ -2981,48 +2985,4 @@ img, video, canvas { display: block; }
 @media (max-width: 760px) {
   .xlScriptSafetyModal.hasReview .xlScriptSafetyFields > textarea { height: 84px; min-height: 84px; }
   .xlScriptSafetyModal.hasReview .xlScriptSafetyFields > textarea:focus { height: 142px; min-height: 142px; }
-}
-.xlOcrBackdrop { position: fixed; z-index: 180; inset: 0; padding: 24px; display: grid; place-items: center; background: rgba(24, 30, 42, .55); }
-.xlYijingStudio .xlTopActions .xlOcrActive { border-color: #22a987; color: #087c64; background: #e8f8f2; }
-.xlOcrBackdrop[hidden] { display: none; }
-.xlOcrPanel { width: min(1120px, 100%); max-height: min(820px, calc(100dvh - 48px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #dce2e9; border-radius: 8px; background: #fff; box-shadow: 0 22px 70px rgba(14, 24, 44, .24); color: #273345; }
-.xlOcrHeader { height: 54px; min-height: 54px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e8ebf0; }
-.xlOcrHeader span { display: flex; align-items: center; gap: 9px; }
-.xlOcrHeader span svg { color: #1764f2; }
-.xlOcrHeader strong { font-size: 16px; }
-.xlOcrHeader button { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: #697385; cursor: pointer; }
-.xlOcrHeader button:hover { background: #edf2fa; }
-.xlOcrBody { min-height: 0; padding: 18px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, .8fr); gap: 18px; }
-.xlOcrCapture { min-width: 0; }
-.xlOcrToolbar { min-height: 36px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #5d6879; font-size: 13px; }
-.xlOcrToolbar button { min-height: 32px; padding: 0 11px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d5dce6; border-radius: 5px; background: #fff; color: #2c3b50; cursor: pointer; font-size: 12px; }
-.xlOcrToolbar button:hover { border-color: #94b5ef; color: #1764f2; }
-.xlOcrPreview { width: 100%; max-height: calc(100dvh - 230px); position: relative; overflow: hidden; border: 1px solid #273545; border-radius: 5px; background: #17212f; }
-.xlOcrPreview video { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: fill; }
-.xlOcrSelectionSurface { position: absolute; inset: 0; z-index: 2; cursor: crosshair; touch-action: none; }
-.xlOcrRegion { position: absolute; border: 2px solid #23c9ad; background: rgba(35, 201, 173, .12); pointer-events: none; box-shadow: 0 0 0 9999px rgba(8, 19, 32, .28); }
-.xlOcrPreviewEmpty, .xlOcrPreviewLoading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #c9d5e2; font-size: 13px; text-align: center; }
-.xlOcrPreviewLoading { z-index: 3; background: rgba(14, 23, 36, .7); }
-.xlOcrHint, .xlOcrError { margin: 10px 0 0; color: #798394; font-size: 12px; line-height: 1.5; }
-.xlOcrError { color: #b63739; }
-.xlOcrComments { min-width: 0; min-height: 300px; max-height: calc(100dvh - 136px); display: flex; flex-direction: column; border: 1px solid #e3e8ef; border-radius: 5px; }
-.xlOcrComments > header { height: 46px; min-height: 46px; padding: 0 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #e9edf2; }
-.xlOcrComments > header strong { font-size: 13px; }
-.xlOcrComments > header span { color: #8a94a2; font-size: 11px; white-space: nowrap; }
-.xlOcrCommentList { min-height: 0; flex: 1; overflow-y: auto; }
-.xlOcrCommentList article { padding: 11px 13px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; border-bottom: 1px solid #eef1f4; }
-.xlOcrCommentList article span { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.xlOcrCommentList article strong { overflow-wrap: anywhere; font-size: 13px; font-weight: 500; line-height: 1.45; }
-.xlOcrCommentList article small { color: #8b95a4; font-size: 11px; }
-.xlOcrCommentList article svg { flex: 0 0 auto; color: #26a77b; }
-.xlOcrCommentList article button { width: 24px; height: 24px; flex: 0 0 auto; display: grid; place-items: center; border: 0; border-radius: 4px; background: transparent; cursor: pointer; }
-.xlOcrCommentList article button svg { color: #aa5945; }
-.xlOcrCommentList article button:hover { background: #fff1eb; }
-.xlOcrEmpty { padding: 48px 12px; color: #8b95a4; font-size: 12px; text-align: center; }
-@media (max-width: 760px) {
-  .xlOcrBackdrop { padding: 8px; }
-  .xlOcrPanel { max-height: calc(100dvh - 16px); }
-  .xlOcrBody { overflow-y: auto; grid-template-columns: 1fr; gap: 12px; padding: 12px; }
-  .xlOcrPreview { max-height: 45dvh; }
-  .xlOcrComments { min-height: 210px; max-height: 30dvh; }
 }

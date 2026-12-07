@@ -17,6 +17,7 @@ from ...models.live_run import LiveRun
 from ...models.live_room_data_source import LiveRoomDataSource
 from ...models.platform_event import PlatformLiveEvent
 from ...security.accounts import require_user
+from ...services.live_event_identity import actor_identity
 
 
 router = APIRouter(prefix="/business-analytics", tags=["business analytics"])
@@ -77,8 +78,9 @@ def overview(db: Session = Depends(get_db), user: User = Depends(require_user)) 
     for event in db.scalars(select(PlatformLiveEvent).where(PlatformLiveEvent.live_room_id.in_(room_ids))) if room_ids else []:
         item = by_room[event.live_room_id]
         item["receivedEvents"] += 1
-        if event.actor_id:
-            item["actorIds"].add(event.actor_id)
+        identity = actor(event)
+        if identity:
+            item["actorIds"].add(identity[0])
         label = {
             "comment": "comments",
             "like": "likes",
@@ -89,7 +91,7 @@ def overview(db: Session = Depends(get_db), user: User = Depends(require_user)) 
             "order": "orders",
         }.get(event.event_type)
         if label:
-            item[label] += 1
+            item[label] += max(1, int(event.quantity or 1)) if event.event_type == "like" else 1
     source_rows = list(db.scalars(select(LiveRoomDataSource).where(LiveRoomDataSource.live_room_id.in_(room_ids)))) if room_ids else []
     source_status = Counter(source.status for source in source_rows)
     for item in by_room.values():
@@ -173,13 +175,7 @@ def events_for(db: Session, room_ids: list[str], since: datetime, now: datetime)
 
 
 def actor(event: PlatformLiveEvent) -> tuple[str, str] | None:
-    actor_id = (event.actor_id or "").strip()
-    actor_name = (event.actor_name or "").strip()
-    if actor_id:
-        return f"id:{actor_id}", actor_name or f"用户 {actor_id[-8:]}"
-    if actor_name:
-        return f"name:{actor_name}", actor_name
-    return None
+    return actor_identity(event.platform, event.actor_id, event.actor_name)
 
 
 def event_label(event_type: str) -> str:
@@ -394,7 +390,7 @@ def market_report(
             "uniqueUsers": len(unique_users),
             "comments": event_counts["comment"],
             "follows": event_counts["follow"],
-            "likes": event_counts["like"],
+            "likes": sum(max(1, int(event.quantity or 1)) for event in events if event.event_type == "like"),
             "gifts": event_counts["gift"],
             "productClicks": product_clicks,
             "orders": orders,

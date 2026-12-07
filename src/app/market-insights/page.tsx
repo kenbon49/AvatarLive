@@ -31,6 +31,7 @@ function timestamp(value: string) {
 export default function MarketInsightsPage() {
   const [days, setDays] = useState<number>(30);
   const [roomId, setRoomId] = useState('');
+  useEffect(() => { setRoomId(new URLSearchParams(window.location.search).get('roomId') || ''); }, []);
   const [reload, setReload] = useState(0);
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);

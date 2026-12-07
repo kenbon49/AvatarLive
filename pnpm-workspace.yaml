@@ -1,4 +1,3 @@
 allowBuilds:
   '@alicloud/openapi-core': true
   sharp: true
-  tesseract.js: true

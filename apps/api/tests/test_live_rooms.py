@@ -55,6 +55,7 @@ from app.services.platforms import (
     WebhookSignatureError,
     webhook_rate_limiter,
 )
+from app.services.douyin_collector import _map_event
 
 
 def bailian_fingerprint(key, base="https://dashscope.aliyuncs.com/api/v1"):
@@ -1593,37 +1594,57 @@ class LiveRoomApiTest(unittest.TestCase):
         with SessionLocal() as db:
             self.assertEqual(db.query(PlatformLiveEvent).count(), 1)
 
-    def test_authenticated_ocr_comments_are_room_scoped_and_deduplicated(self) -> None:
-        room = self.client.post(
-            "/api/v1/live-rooms", json={"name": "OCR 评论", "config": room_config()}
-        ).json()
-        path = f"/api/v1/live-rooms/{room['id']}/ocr-comments"
-        payload = {"externalEventId": "ocr-frame-1", "content": "这个商品多少钱？"}
+    def test_masked_douyin_users_and_like_quantity_reach_room_reports(self) -> None:
+        room_response = self.client.post(
+            "/api/v1/live-rooms", json={"name": "抖音采集统计", "config": room_config()}
+        )
+        self.assertEqual(room_response.status_code, 201, room_response.text)
+        room_id = room_response.json()["id"]
 
-        with TestClient(app) as anonymous:
-            self.assertEqual(anonymous.post(path, json=payload).status_code, 401)
+        source = SimpleNamespace(live_room_id=room_id)
+        masked = _map_event(source, {
+            "id": "masked-like", "type": "like", "ts": int(time.time() * 1000),
+            "user": {"id": "111111", "nickname": "观众甲"}, "data": {"count": 5},
+        })
+        self.assertIsNotNone(masked)
+        self.assertIsNone(masked.actor_id)
+        with_sec_uid = _map_event(source, {
+            "id": "masked-follow", "type": "follow", "ts": int(time.time() * 1000),
+            "user": {"id": "111111", "secUid": "stable-user-b", "nickname": "观众乙"},
+            "data": {"action": 1},
+        })
+        self.assertEqual(with_sec_uid.actor_id, "stable-user-b")
+
         with SessionLocal() as db:
-            outsider = User(email="ocr-outsider@example.com", password_hash=hash_password("test-password-1234"), role="user", status="approved")
-            db.add(outsider)
+            now = datetime.now(timezone.utc)
+            db.add_all([
+                PlatformLiveEvent(platform="douyin", external_event_id="masked-like", event_type="like",
+                                  live_room_id=room_id, actor_id="111111", actor_name="观众甲",
+                                  quantity=5, data={"count": 5}, occurred_at=now),
+                PlatformLiveEvent(platform="douyin", external_event_id="masked-enter", event_type="viewer_enter",
+                                  live_room_id=room_id, actor_id="111111", actor_name="观众乙",
+                                  quantity=1, data={}, occurred_at=now),
+                PlatformLiveEvent(platform="douyin", external_event_id="masked-comment", event_type="comment",
+                                  live_room_id=room_id, actor_id="111111", actor_name="观众甲",
+                                  content="你好", quantity=1, data={}, occurred_at=now),
+                PlatformLiveEvent(platform="douyin", external_event_id="identified-comment", event_type="comment",
+                                  live_room_id=room_id, actor_id="viewer-7", actor_name="观众丙",
+                                  content="请介绍一下", quantity=1, data={}, occurred_at=now),
+            ])
             db.commit()
-            db.refresh(outsider)
-            outsider_cookie = create_session(db, outsider)
-        with TestClient(app) as outsider_client:
-            outsider_client.cookies.set(COOKIE_NAME, outsider_cookie)
-            self.assertEqual(outsider_client.post(path, json=payload).status_code, 404)
-        first = self.client.post(path, json=payload)
-        self.assertEqual(first.status_code, 202, first.text)
-        self.assertFalse(first.json()["duplicate"])
-        self.assertEqual(first.json()["event"]["platform"], "screen_ocr")
-        self.assertEqual(first.json()["event"]["data"], {"source": "screen_ocr"})
-        duplicate = self.client.post(path, json=payload)
-        self.assertEqual(duplicate.status_code, 202, duplicate.text)
-        self.assertTrue(duplicate.json()["duplicate"])
-        self.assertEqual(self.client.post(path, json={**payload, "content": "  "}).status_code, 422)
-        self.assertEqual(self.client.post("/api/v1/live-rooms/missing/ocr-comments", json=payload).status_code, 404)
-        listed = self.client.get(f"/api/v1/live-rooms/{room['id']}/platform-events").json()
-        self.assertEqual(len(listed), 1)
-        self.assertEqual(listed[0]["content"], payload["content"])
+
+        summary = next(row for row in self.client.get("/api/v1/live-rooms/summaries").json() if row["id"] == room_id)
+        self.assertEqual(summary["interactiveUserCount"], 3)
+        self.assertEqual(summary["likeCount"], 5)
+        overview = self.client.get("/api/v1/business-analytics/overview").json()["summary"]
+        self.assertEqual(overview["interactiveUsers"], 3)
+        self.assertEqual(overview["likes"], 5)
+        users = self.client.get("/api/v1/business-analytics/user-report", params={"roomId": room_id}).json()["summary"]
+        self.assertEqual(users["identifiedUsers"], 3)
+        self.assertEqual(users["returningUsers"], 1)
+        market = self.client.get("/api/v1/business-analytics/market-report", params={"roomId": room_id}).json()["summary"]
+        self.assertEqual(market["uniqueUsers"], 3)
+        self.assertEqual(market["likes"], 5)
 
     def test_platform_event_webhook_rejects_bad_signature_and_limits_bursts(self) -> None:
         room_response = self.client.post(

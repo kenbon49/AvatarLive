@@ -13,6 +13,7 @@ from ..models.live_room import LiveRoom, LiveRoomPlaybackSession, utc_now
 from ..models.live_room_data_source import LiveRoomDataSource
 from ..models.live_run import LiveRun
 from ..models.platform_event import PlatformLiveEvent
+from ..services.live_event_identity import actor_identity
 
 
 YIJING_TEMPLATE_ID = re.compile(r"^yijing-(\d{1,6})$")
@@ -103,11 +104,12 @@ def list_live_room_summaries(db: Session, *, owner_id: str, offset: int = 0, lim
     for event in db.scalars(select(PlatformLiveEvent).where(PlatformLiveEvent.live_room_id.in_(ids))):
         stats = event_stats[event.live_room_id]
         stats["received_event_count"] += 1
-        if event.actor_id:
-            stats["interactive_user_ids"].add(event.actor_id)
+        identity = actor_identity(event.platform, event.actor_id, event.actor_name)
+        if identity:
+            stats["interactive_user_ids"].add(identity[0])
         key = f"{event.event_type}_count"
         if key in stats:
-            stats[key] += 1
+            stats[key] += max(1, int(event.quantity or 1)) if event.event_type == "like" else 1
     duration_ms = {room_id: int(total or 0) for room_id, total in db.execute(
         select(LiveRoomPlaybackSession.live_room_id, func.sum(LiveRoomPlaybackSession.duration_ms))
         .where(LiveRoomPlaybackSession.live_room_id.in_(ids))

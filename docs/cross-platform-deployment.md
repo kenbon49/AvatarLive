@@ -155,11 +155,6 @@ PostgreSQL、API 和 SRS 管理端口默认通过 `DATA_BIND_HOST`
 绑定 `127.0.0.1`，不向公网暴露；统一入口 `ACCESS_PORT` 与媒体端口仍须由防火墙保护。
 问答功能需要有效的 OpenAI-compatible 模型地址和凭据。
 
-弹幕 OCR 的窗口采集依赖浏览器安全上下文。浏览器与服务在同一台电脑时，可以通过
-`http://localhost:<端口>` 访问；从其他电脑通过局域网 IP 访问时，需要 HTTPS，普通
-`http://<局域网 IP>:<端口>` 会被浏览器禁用窗口共享。也可以将远程端口转发到本机后
-通过 `localhost` 访问。
-
 ## 更新与停止
 
 更新 Core 不会重启或删除独立 PostgreSQL。默认只更新 Core / Cloud 服务：

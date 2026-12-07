@@ -74,7 +74,7 @@ function formatPlaybackSeconds(value: number): string {
 
 function dataSourceLabel(status: string | undefined, enabled: boolean | undefined): string {
   if (!enabled && (!status || status === 'unconfigured' || status === 'stopped')) return '未采集';
-  return ({ connecting: '连接中', collecting: '采集中', reconnecting: '重连中', error: '连接异常' } as Record<string, string>)[status || ''] || '已停止';
+  return ({ connecting: '连接中', collecting: '采集中', reconnecting: '重连中', ended: '直播已结束', waiting: '等待开播', error: '连接异常' } as Record<string, string>)[status || ''] || '已停止';
 }
 
 function LiveRoomCover({ room }: { room: LiveRoomSummary }) {
