@@ -28,6 +28,7 @@ from .live_event_identity import actor_id
 
 ROOM_ID_PATTERN = re.compile(r"(?<!\d)(\d{6,30})(?!\d)")
 EVENT_TYPES = "chat,gift,member,like,follow,room,roomStatus"
+ROOM_STATUS_POLL_SECONDS = 2
 
 
 def _closed_state(message: str) -> str:
@@ -268,6 +269,53 @@ class DouyinCollectorManager:
                             return "error" if data["status"] == "error" else "reconnecting"
         return None
 
+    async def _poll_room_status(self, client: httpx.AsyncClient, source: LiveRoomDataSource) -> str:
+        """Detect connection failures that older DyHub versions omit from SSE."""
+        url = f"{settings.dyhub_base_url.rstrip('/')}/api/rooms/{source.external_room_id}"
+        was_live = False
+        while True:
+            try:
+                response = await client.get(url, timeout=10.0)
+                if response.status_code == 404:
+                    return "reconnecting"
+                response.raise_for_status()
+                room = response.json().get("room")
+                if isinstance(room, dict):
+                    status = room.get("status")
+                    progress = room.get("progress")
+                    progress = progress if isinstance(progress, dict) else {}
+                    if status == "live":
+                        if not was_live:
+                            self._update_source(source.id, status="collecting", last_error=None)
+                        was_live = True
+                    elif status in {"closed", "error", "stopped"} or progress.get("step") == "error":
+                        message = str(room.get("error") or progress.get("detail") or "DyHub 房间连接异常")[:1000]
+                        if status == "closed":
+                            state = _closed_state(message)
+                        elif status == "stopped":
+                            state = "reconnecting"
+                        else:
+                            state = "error"
+                        self._update_source(source.id, status=state, last_error=message)
+                        return state
+                    else:
+                        was_live = False
+            except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
+                logger.debug("DyHub room status {} unavailable: {}", source.external_room_id, exc)
+            await asyncio.sleep(ROOM_STATUS_POLL_SECONDS)
+
+    async def _consume_with_status(self, client: httpx.AsyncClient, source: LiveRoomDataSource) -> str | None:
+        stream_task = asyncio.create_task(self._consume(client, source))
+        status_task = asyncio.create_task(self._poll_room_status(client, source))
+        try:
+            done, _ = await asyncio.wait({stream_task, status_task}, return_when=asyncio.FIRST_COMPLETED)
+            return stream_task.result() if stream_task in done else status_task.result()
+        finally:
+            for task in (stream_task, status_task):
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(stream_task, status_task, return_exceptions=True)
+
     async def _disconnect(self, room_id: str) -> None:
         if not settings.dyhub_base_url:
             return
@@ -332,7 +380,7 @@ class DouyinCollectorManager:
                     timeout = httpx.Timeout(20.0, connect=10.0, read=None)
                     async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
                         await self._connect(client, source_obj)
-                        exit_state = await self._consume(client, source_obj)
+                        exit_state = await self._consume_with_status(client, source_obj)
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
@@ -343,6 +391,8 @@ class DouyinCollectorManager:
                         return
                     await asyncio.sleep(settings.dyhub_reconnect_seconds)
                 else:
+                    if exit_state == "error":
+                        await self._disconnect(external_room_id)
                     if exit_state in {"ended", "waiting", "error"}:
                         enabled = self._update_source(source_id, status=exit_state)
                     else:
