@@ -73,15 +73,16 @@ uvicorn app.main:app --reload --port 8000
 - `SRS_INTERNAL_API_URL`：supervisor 检测浏览器源流状态的 SRS API，Compose 默认 `http://srs:1985`。
 - `SRS_PUBLIC_WHIP_PATH`：返回浏览器的同源 WHIP 路径，默认 `/rtc/v1/whip/`；Caddy 将其转发到 SRS。
 - `SRS_CANDIDATE`：SRS WebRTC 对浏览器公布的 IP，部署时必须设置为浏览器可达地址。
-- `DYHUB_BASE_URL`：独立 DyHub 管理 API 地址；为空时直播间采集保持未启用。
+- `DYHUB_BASE_URL`：Docker Compose 默认指向内置采集服务 `http://dyhub:8757`；仅使用外部采集器时覆盖。
+- `DYHUB_COOKIE`：可选的抖音登录 Cookie；游客态可采集公开互动，礼物数据需要登录态。
 
 API 容器启动时自动执行 `alembic upgrade head`。浏览器保存直播间时使用版本号做冲突检查，避免旧页面静默覆盖较新的配置。
 
 ## 抖音真实数据接入
 
-开播后点击直播控制台顶部的“抖音数据”，粘贴已开播的直播间页面链接，确认持续采集已勾选并保存。服务端会从链接提取房间号，通过 `DYHUB_BASE_URL` 连接独立部署的 DyHub，再把 SSE 事件写入 `platform_live_events`。弹窗会显示采集状态和已接收事件数；也可在“直播间列表”查看评论、点赞等摘要，并进入直播分析、用户分析或市场洞察。变更环境变量后需重启 API 服务。
+开播后点击直播控制台顶部的“抖音数据”，粘贴已开播的直播间页面链接，确认持续采集已勾选并保存。Compose 会自动启动内置的浏览器采集服务；API 从链接提取房间号，通过内部地址订阅 SSE，再把事件写入 `platform_live_events`。弹窗会显示采集状态和已接收事件数；也可在“直播间列表”查看评论、点赞等摘要，并进入直播分析、用户分析或市场洞察。首次部署会自动创建游客采集账号，无需另行安装采集器。变更 `DYHUB_COOKIE` 后需重启采集服务，已有直播间连接需重连。
 
-AvatarLive 只负责房间映射、事件落库和分析报表；DyHub 负责抖音页面采集和登录态。DyHub 不提供抖音官方订单、GMV 或商品点击数据，这些字段需要由订单系统或其他合规数据源回传到通用 webhook。
+AvatarLive 的 API 负责房间映射、事件落库和分析报表；仓库内 `apps/dyhub` 服务负责抖音页面采集和登录态。采集器不提供抖音官方订单、GMV 或商品点击数据，这些字段需要由订单系统或其他数据源回传到通用 webhook。
 
 通用 RTMP 连接将服务器地址与推流密钥分开保存，接口响应只包含密钥末四位。连接测试会拒绝内网、回环和保留地址，防止平台测试接口被用于 SSRF；测试通过仅代表服务器可达，不代表 OAuth、互动或电商权限已经授权。没有平台推流凭据时，可先运行本机 RTMP 自检：API 会生成两秒 H.264/AAC 测试画面并发布到内置 SRS，验证 FFmpeg、RTMP 和 SRS 链路后立即停止，不会连接任何外部平台。
 

@@ -176,7 +176,14 @@ $compose = @("compose", "-f", (Join-Path $Root "infra\docker-compose.yml"), "--e
 $up = $compose + @("up", "-d")
 if (-not $NoBuild) { $up += "--build" }
 Write-Host "Starting AvatarLive core services..." -ForegroundColor Cyan
-Invoke-Docker -Arguments $up
+try {
+    Invoke-Docker -Arguments $up
+}
+catch {
+    $logArguments = $compose + @("logs", "--tail", "80", "dyhub", "api", "web", "proxy")
+    & docker @logArguments
+    throw
+}
 
 $accessPort = Get-EnvValue "ACCESS_PORT"
 if (-not $accessPort) { $accessPort = "8018" }
@@ -194,7 +201,7 @@ for ($attempt = 0; $attempt -lt 120; $attempt++) {
     Start-Sleep -Seconds 2
 }
 if (-not $ready) {
-    $logArguments = $compose + @("logs", "--tail", "80", "api", "web", "proxy")
+    $logArguments = $compose + @("logs", "--tail", "80", "dyhub", "api", "web", "proxy")
     & docker @logArguments
     throw "AvatarLive did not become ready."
 }

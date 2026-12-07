@@ -1,6 +1,6 @@
 # SynLive 基础设施编排
 #
-# 默认起：srs / api / web / proxy。
+# 默认起：dyhub / api / web / proxy；media profile 另起 srs。
 # PostgreSQL 使用独立的 docker-compose.postgres.yml，必须先单独部署。
 #
 # 本地 Mac 无 Docker 时先忽略本文件；装好 Docker Desktop 后：
@@ -28,6 +28,28 @@ services:
       - ./srs/conf/srs.conf:/usr/local/srs/conf/srs.conf
     command: ["./objs/srs", "-c", "conf/srs.conf"]
 
+  dyhub:
+    build:
+      context: ../apps/dyhub
+      dockerfile: Dockerfile
+      args:
+        REGISTRY: ${REGISTRY}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    restart: unless-stopped
+    environment:
+      DYHUB_PORT: "8757"
+      DYHUB_HOST: "0.0.0.0"
+      DYHUB_COOKIE: ${DYHUB_COOKIE:-}
+    shm_size: "2gb"
+    volumes:
+      - dyhub_data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8757/api/stats').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
   api:
     build:
       context: ../apps/api
@@ -45,6 +67,7 @@ services:
       SRS_PUBLIC_WHIP_PATH: ${SRS_PUBLIC_WHIP_PATH:-/rtc/v1/whip/}
       MEDIA_SUPERVISOR_ENABLED: ${MEDIA_SUPERVISOR_ENABLED:-true}
       LIVE_RUN_ALLOW_TEST_PATTERN: ${LIVE_RUN_ALLOW_TEST_PATTERN:-false}
+      DYHUB_BASE_URL: ${DYHUB_BASE_URL:-http://dyhub:8757}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@avatarlive.app}
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
     volumes:
@@ -57,6 +80,9 @@ services:
       timeout: 6s
       retries: 24
       start_period: 20s
+    depends_on:
+      dyhub:
+        condition: service_healthy
     networks:
       - default
       - database
@@ -121,4 +147,5 @@ networks:
 
 volumes:
   api_runtime:
+  dyhub_data:
   web_runtime:

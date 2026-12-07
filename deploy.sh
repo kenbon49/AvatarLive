@@ -127,7 +127,10 @@ up_args=(up -d)
 ((BUILD)) && up_args+=(--build)
 
 echo "Starting AvatarLive core services..."
-"${compose[@]}" "${up_args[@]}"
+if ! "${compose[@]}" "${up_args[@]}"; then
+  "${compose[@]}" logs --tail 80 dyhub api web proxy >&2 || true
+  exit 1
+fi
 
 access_port="$(get_env_value ACCESS_PORT)"
 access_port="${access_port:-8018}"
@@ -145,7 +148,7 @@ for ((attempt = 0; attempt < 120; attempt++)); do
 done
 if ((ready == 0)); then
   echo "AvatarLive did not become ready. Recent service logs:" >&2
-  "${compose[@]}" logs --tail 80 api web proxy >&2 || true
+  "${compose[@]}" logs --tail 80 dyhub api web proxy >&2 || true
   exit 1
 fi
 

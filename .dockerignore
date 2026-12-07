@@ -19,6 +19,7 @@ runtime
 public/assets/flashhead-body/**/*.npz
 public/assets/musetalk-body/**/*.npz
 apps/api/.env
+apps/dyhub
 infra/.env
 scripts/.env
 secrets

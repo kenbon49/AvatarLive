@@ -64,9 +64,8 @@ class Settings(BaseSettings):
     platform_webhook_secrets: str = "{}"
     platform_webhook_signature_tolerance_seconds: int = Field(default=300, ge=30, le=3600)
     platform_webhook_rate_limit_per_minute: int = Field(default=600, ge=1, le=100_000)
-    # Optional DyHub service used for private live-room event collection.
-    # Keep it empty when no collector has been deployed; the UI will show the
-    # source as unavailable instead of silently pretending it is connected.
+    # Compose injects its bundled collector URL; direct API runs can set this
+    # to any reachable compatible service.
     dyhub_base_url: str = ""
     dyhub_reconnect_seconds: int = Field(default=5, ge=1, le=300)
     # Test-pattern publishing is opt-in and must stay disabled in production.

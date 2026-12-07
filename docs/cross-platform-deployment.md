@@ -5,7 +5,7 @@
 | 模式 | Windows | Linux | macOS | 包含内容 |
 | --- | --- | --- | --- | --- |
 | Database（独立） | Docker Desktop | Docker Engine / Desktop | Docker Desktop | PostgreSQL 与持久化数据卷 |
-| Core / Cloud | Docker Desktop | Docker Engine / Desktop | Docker Desktop | Web、控制 API、SRS、Caddy、阿里云形象、百炼语音与 DeepSeek API |
+| Core / Cloud | Docker Desktop | Docker Engine / Desktop | Docker Desktop | Web、控制 API、内置抖音采集器、SRS、Caddy、阿里云形象、百炼语音与 DeepSeek API |
 
 Core / Cloud 模式可以管理直播间、脚本、素材、账号和推流，并使用云端形象、语音和模型；
 它不需要 AvatarLive-backend、CUDA、GPU 或模型权重。Cloudflare Tunnel、Azure TTS、
@@ -90,6 +90,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy.ps1 -Check
 4. 构建并启动 Core 容器；Core 部署不会启动、停止或删除 PostgreSQL。
 5. 执行数据库迁移，在空数据库中创建唯一的初始管理员并显示随机密码。
 6. 等待 `http://localhost:8018/health/ready` 和 `/login` 都成功后再返回。
+
+部署同时构建并启动内置抖音采集器。它只在 Docker 内网监听，API 自动连接；首次启动会创建游客账号。已有部署若在 `.env` 中指定了外部 `DYHUB_BASE_URL`，将其清空或改为 `http://dyhub:8757` 才会切换到内置服务。登录后在直播控制台开播，点击“抖音数据”，粘贴直播间链接并开始采集，即可查看公开互动数据。礼物数据需要抖音登录态：将有效 Cookie 写入私有 `.env` 的 `DYHUB_COOKIE`，重新部署并重连该直播间。Cookie 不应提交到仓库。采集账号保存在 `dyhub_data` 数据卷；直播间绑定和事件保存在 PostgreSQL 中。
 
 Docker 部署的统一入口默认是 `8018`；源码开发的 `npm run dev` 前端默认是 `3000`。
 二者采用不同的启动方式。数据库/API/媒体端口被其他服务占用时，须先调整 `.env` 中对应端口。

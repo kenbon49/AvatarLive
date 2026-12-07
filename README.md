@@ -4,7 +4,7 @@ AI 数字人直播中控平台原型。
 
 ## 一键部署（Windows / Linux / macOS）
 
-PostgreSQL 使用独立 Compose 生命周期；前端、控制 API、SRS 和统一入口由 Core Compose 管理。
+PostgreSQL 使用独立 Compose 生命周期；前端、控制 API、内置抖音采集器、SRS 和统一入口由 Core Compose 管理。
 当前部署只使用阿里云数字人、DeepSeek 和百炼语音等云端能力，不部署 Cloudflare
 Tunnel、Azure TTS、LiveTalking 或本地 GPU 推理服务。
 
@@ -56,6 +56,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\diagnose-windows.ps1
 Windows 也可以先双击 `deploy-postgres.cmd`，再双击 `deploy.cmd`。
 首次部署无需准备 `.env`：脚本会自动生成基础配置，初始化数据库并显示管理员 `admin` 的随机密码。
 脚本确认后端和登录页都就绪后才提示成功；访问 `http://localhost:8018/live`。
+内置抖音采集器会随应用自动构建和启动。开播后在“抖音数据”中绑定已开播的直播间链接，即可采集公开互动并查看分析面板。礼物数据需要抖音登录态，可在私有 `.env` 中填写 `DYHUB_COOKIE` 后重新部署；无需另行克隆采集器仓库。
 DeepSeek 的 URL、Key、模型及百炼语音 Key、服务地址可在管理员系统设置中配置；阿里云数字人凭据和
 模板配置写入 `.env` 后重新部署。未配置云服务时仍可启动基础服务。
 
